@@ -491,10 +491,18 @@ function DeviceTableRow({
   const { location, suggestion } = device;
   const typeMeta = DEVICE_TYPE_META[device.deviceType];
   /*
-   * ⚠️ Kotyolga ulangan qurilmada joylashuv kotyoldan olinadi — server
-   * tasdiqlashni rad etadi, shuning uchun tugma ko'rsatilmaydi.
+   * ⚠️ Tugma ko'rinishini SERVER hal qiladi (`suggestion.canConfirm`):
+   * kotyolga ulangan qurilmada plata aytgan muassasa kotyolning BO'SH
+   * muassasasiga yoziladi (joylashuv kotyoldan olinadi). Eski server
+   * (maydon yo'q) uchun avvalgi qoida — ulangan qurilmada tugma yo'q.
    */
-  const canConfirm = canUpdate && suggestion !== null && !device.boilerId;
+  const canConfirm =
+    canUpdate &&
+    (suggestion?.canConfirm ?? (suggestion !== null && !device.boilerId));
+  const confirmHint =
+    suggestion?.target === 'boiler'
+      ? 'Plata aytgan muassasa kotyolning BO‘SH maydoniga yoziladi'
+      : 'Plata aytgan qiymatlar paneldagi BO‘SH maydonlarga yoziladi';
   const ota = device.lastOta ? otaStatusMeta(device.lastOta.status) : null;
 
   return (
@@ -593,7 +601,7 @@ function DeviceTableRow({
               icon={<CheckCircle2 className="size-3.5" />}
               loading={confirming}
               onClick={onConfirm}
-              title="Plata aytgan qiymatlar paneldagi BO‘SH maydonlarga yoziladi"
+              title={confirmHint}
             >
               Tasdiqlash
             </Button>

@@ -388,7 +388,26 @@ export interface DeviceRow {
   suggestion: {
     district: { key: string; name: string } | null;
     objectType: { code: string; name: string } | null;
+    /**
+     * Ko'rsatish uchun TAYYOR matn (server quradi):
+     * «yangi muassasa: MBSI (Baliqchi tumani, Maktab)» / «katalogdan: …» /
+     * «arxivlangan muassasa: … — katalogda tiklang».
+     */
     institution: string | null;
+    institutionMatch?: {
+      status: 'new' | 'existing' | 'archived';
+      name: string;
+      organizationId: string | null;
+      districtName: string | null;
+      objectTypeName: string | null;
+    } | null;
+    /**
+     * Tasdiqlash nimani to'ldiradi: kotyolga ulangan qurilmada — kotyolning
+     * BO'SH muassasasi (joylashuv kotyoldan olinadi), aks holda qurilmaniki.
+     */
+    target?: 'device' | 'boiler';
+    /** «Tasdiqlash» tugmasi ma'noga egami — server hal qiladi. */
+    canConfirm?: boolean;
   } | null;
   reported: {
     district: string | null;
