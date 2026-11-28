@@ -13,9 +13,19 @@ import {
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { download, errorMessage, getPaged, post } from '@/shared/api/client';
+import {
+  download,
+  errorMessage,
+  get,
+  getPaged,
+  post,
+} from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
-import type { Boiler, BoilerStatus } from '@/shared/api/types';
+import type {
+  Boiler,
+  BoilerStatus,
+  DashboardSummary,
+} from '@/shared/api/types';
 import { BOILER_STATUS, STATUS_ORDER } from '@/shared/constants/status';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import {
@@ -42,6 +52,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { districtParams, useFiltersStore } from '@/store/filters.store';
 import { BoilerFormModal } from './components/BoilerFormModal';
 import { BoilerImportModal } from './components/BoilerImportModal';
+import { FleetOverview } from './components/FleetOverview';
 import { boilerName } from '@/shared/utils/boiler';
 
 /**
@@ -96,6 +107,19 @@ export function BoilersPage() {
        ketardi. */
     placeholderData: (previous) => previous,
   });
+
+  /*
+   * ⚠️ Holatlar taqsimoti — DASHBOARD bilan AYNI so'rov va AYNI kesh kaliti
+   * (`qk.summary`): ikki ekranda raqam bir xil, ikkinchi so'rov ketmaydi.
+   */
+  const summaryQuery = useQuery({
+    queryKey: qk.summary(districtId),
+    queryFn: () =>
+      get<DashboardSummary>(API.dashboard.summary, {
+        params: districtParams(districtId),
+      }),
+  });
+  const summary = summaryQuery.data;
 
   const archiveMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
@@ -197,6 +221,17 @@ export function BoilersPage() {
         }
       />
 
+      {/* ───── Holatlar taqsimoti ───── */}
+      {summary ? (
+        <FleetOverview
+          summary={summary}
+          selected={statuses}
+          onToggle={toggleStatus}
+        />
+      ) : summaryQuery.isLoading ? (
+        <Skeleton className="h-[104px] rounded-card" />
+      ) : null}
+
       {/* ───── Filtrlar ─────
           ⚠️ Holat tugmalari Segmented EMAS: bu KO'P tanlov (bir vaqtda
           «O'rta» va «Ishlamayapti»), Segmented esa bitta qiymat tanlaydi. */}
@@ -250,6 +285,20 @@ export function BoilersPage() {
                     }}
                   />
                   {meta.short}
+                  {/* ⚠️ Sanoq — dashboard bilan AYNI manbadan (`summary`) va u
+                      QIDIRUV / ARXIVNI bilmaydi: ular yoqilganda sanoq
+                      jadvaldagi qatorlar soni bilan mos kelmasdi —
+                      shuning uchun o'sha paytda yashiriladi. */}
+                  {summary && !debouncedSearch && !includeArchived ? (
+                    <span
+                      className={cn(
+                        'font-mono text-[10.5px] tabular-nums',
+                        active ? 'opacity-80' : 'text-faint',
+                      )}
+                    >
+                      {formatNumber(summary[status])}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}

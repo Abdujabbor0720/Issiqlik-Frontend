@@ -21,19 +21,17 @@ export default defineConfig({
     rollupOptions: {
       output: {
         /*
-         * ⚠️ Xarita va grafik kutubxonalari ALOHIDA bo'lakda. Leaflet
-         * va Recharts birgalikda ~400 KB: ular asosiy bo'lakda qolsa,
-         * login sahifasi ham o'sha hajmni yuklab o'tirardi.
+         * ⚠️ Xarita va grafik kutubxonalari ALOHIDA bo'lakda: ular asosiy
+         * bo'lakda qolsa, login sahifasi ham o'sha hajmni yuklab o'tirardi.
          */
         manualChunks: {
           /*
-           * ⚠️ Xarita va grafik kutubxonalari ALOHIDA bo'lakda.
-           * Leaflet va Recharts birgalikda ~550 KB: ular asosiy
-           * bo'lakda qolsa, LOGIN sahifasi ham o'sha hajmni yuklab
-           * o'tirardi — tizimga kirmagan odam xarita kutubxonasini
-           * kutardi.
+           * ⚠️ Xarita dvigateli (MapLibre GL, ≈ 1 MB) ALOHIDA bo'lakda va
+           * u faqat xarita CHIZILGANDA yuklanadi (`DistrictMap` — `lazy`):
+           * login sahifasi ham, dashboard raqamlari ham uni kutmaydi.
+           * Kutubxona deyarli o'zgarmaydi — bo'lak brauzer keshida qoladi.
            */
-          map: ['leaflet', 'react-leaflet'],
+          map: ['maplibre-gl'],
           charts: ['recharts'],
           /*
            * ⚠️ `react-vendor` ALOHIDA va bu KESH uchun: React va

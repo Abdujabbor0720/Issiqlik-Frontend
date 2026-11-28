@@ -42,6 +42,36 @@ export function RoomsSummaryCard({
 
   const s = query.data;
 
+  /*
+   * ⚠️ Ma'lumot YO'Q bo'lsa — ixcham bitta qator. To'liq karta (sarlavha +
+   * bo'sh matn) bosh sahifaning eng qimmat joyini — KPI va xarita orasini —
+   * 180 px bo'shliq bilan band qilib turardi.
+   */
+  if (
+    !query.isLoading &&
+    !query.isError &&
+    (!s || (s.measured === 0 && s.stale === 0))
+  ) {
+    return (
+      <div className="card flex items-center gap-3 px-4 py-2.5">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-700 ring-1 ring-sky-100 ring-inset dark:bg-sky-500/12 dark:text-sky-300 dark:ring-sky-400/20">
+          <DoorOpen className="size-4" />
+        </span>
+        <p className="min-w-0 flex-1 text-meta text-muted">
+          <span className="font-semibold text-strong">Xonalar harorati</span>
+          <span className="mx-2 text-faint">·</span>
+          Hali birorta xona harorati kelmagan — ESP32 havo datchiklari ulanganda
+          bu yerda o‘rtacha va eng sovuq xonalar ko‘rinadi.
+        </p>
+        {s ? (
+          <span className="hidden shrink-0 font-mono text-[10.5px] text-faint sm:inline">
+            me’yor {s.normC} °C · min {s.minC} °C
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <Card>
       <CardHeader
@@ -62,13 +92,7 @@ export function RoomsSummaryCard({
             message={errorMessage(query.error)}
             onRetry={() => void query.refetch()}
           />
-        ) : !s || (s.measured === 0 && s.stale === 0) ? (
-          <p className="py-6 text-center text-meta text-muted">
-            Hali birorta xona harorati kelmagan. ESP32 havo datchiklarini yubora
-            boshlaganda bu yerda viloyat bo‘yicha o‘rtacha va eng sovuq xonalar
-            ko‘rinadi.
-          </p>
-        ) : (
+        ) : !s ? null : (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="flex flex-col gap-3.5">
               <dl className="grid grid-cols-2 gap-2">

@@ -41,9 +41,17 @@ import { DistrictTable } from './components/DistrictTable';
 import { ObjectTypeFilter } from './components/ObjectTypeFilter';
 import { KpiRow } from './components/KpiRow';
 import { TemperatureChart } from './components/TemperatureChart';
+import { StatusShareChart } from './components/StatusShareChart';
 import { RoomsSummaryCard } from './components/RoomsSummaryCard';
 
 type Range = '24h' | '7d' | '30d';
+
+/** O'q yorlig'i shakli: 7 kunda soat YONIDA sana ham bo'lishi shart. */
+const RANGE_BUCKET: Record<Range, 'hour' | 'dayHour' | 'day'> = {
+  '24h': 'hour',
+  '7d': 'dayHour',
+  '30d': 'day',
+};
 
 const RANGES: Array<{ key: Range; label: string }> = [
   { key: '24h', label: '24 soat' },
@@ -135,6 +143,20 @@ export function DashboardPage() {
       }),
   });
 
+  /*
+   * ⚠️ KO'RSATKICH kartalaridagi sparkline'lar uchun — HAR DOIM 24 soat,
+   * grafikdagi davr tanlovidan qat'i nazar. Kalit grafikniki bilan AYNI
+   * (`qk.trend(..., '24h', ...)`): sukut holatida ikkalasi bitta so'rov va
+   * bitta kesh — ikkinchi so'rov ketmaydi.
+   */
+  const trend24Query = useQuery({
+    queryKey: qk.trend(districtId, '24h', typeKey),
+    queryFn: () =>
+      get<TrendPoint[]>(API.dashboard.trend, {
+        params: { range: '24h', ...params },
+      }),
+  });
+
   const attentionQuery = useQuery({
     queryKey: qk.attention(districtId, typeKey),
     queryFn: () => get<AttentionRow[]>(API.dashboard.attention, { params }),
@@ -199,6 +221,7 @@ export function DashboardPage() {
                 void summaryQuery.refetch();
                 void districtsQuery.refetch();
                 void trendQuery.refetch();
+                void trend24Query.refetch();
                 void attentionQuery.refetch();
                 void brandsQuery.refetch();
                 void mapQuery.refetch();
@@ -220,12 +243,21 @@ export function DashboardPage() {
           />
         </Card>
       ) : summary ? (
-        <KpiRow summary={summary} />
+        <KpiRow summary={summary} trend={trend24Query.data} />
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-          {Array.from({ length: 6 }, (_, index) => (
-            <Skeleton key={index} className="h-[108px] rounded-card" />
+        /* ⚠️ Skelet KO'RSATKICHLAR to'ri bilan AYNI shaklda: yuklangach
+           sahifa sakramaydi. */
+        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-12">
+          <Skeleton className="col-span-2 h-[300px] rounded-card md:col-span-4 xl:col-span-4 xl:row-span-2 xl:h-auto" />
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton
+              key={index}
+              className="col-span-1 h-[150px] rounded-card xl:col-span-2"
+            />
           ))}
+          <Skeleton className="col-span-2 h-[150px] rounded-card xl:col-span-4" />
+          <Skeleton className="col-span-1 h-[150px] rounded-card xl:col-span-2" />
+          <Skeleton className="col-span-1 h-[150px] rounded-card xl:col-span-2" />
         </div>
       )}
 
@@ -318,12 +350,19 @@ export function DashboardPage() {
 
       {/* ───── Trend + tumanlar ───── */}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-        <Card>
+        {/*
+          ⚠️ IKKI GRAFIK BITTA KARTADA, ustma-ust: harorat va holatlar ulushi.
+          Yonidagi tumanlar ro'yxati (16 qator) qatorni baland qiladi va bitta
+          280 px grafik kartaning yarmini bo'sh qoldirardi. Endi grafiklar
+          bo'sh joyni egallaydi (`height="fill"`) va ikki savolga birdan
+          javob beradi: «issiqlik qanday» va «qozonxonalar qanday».
+        */}
+        <Card className="flex flex-col">
           <CardHeader
             icon={<Thermometer className="size-4" />}
-            eyebrow="Harorat dinamikasi"
-            title="O‘rtacha chiqish harorati"
-            subtitle="Soya — eng past va eng yuqori qiymatlar oralig‘i"
+            eyebrow="Dinamika"
+            title="Harorat va holatlar"
+            subtitle="Soya — eng past va eng yuqori harorat oralig‘i"
             actions={
               /* Davr tanlovi — siljiydigan plitkali segment. */
               <Segmented
@@ -338,28 +377,45 @@ export function DashboardPage() {
               />
             }
           />
-          <CardBody>
-            {/* ⚠️ Skelet va bo'sh holat grafik bilan AYNI balandlikda
-                (afsona + chizma = 280 px): yuklangach karta sakramaydi. */}
+          <CardBody className="flex flex-1 flex-col gap-4">
+            {/* ⚠️ Skelet va bo'sh holat grafik bilan bir xil o'lchamda:
+                yuklangach karta sakramaydi. */}
             {trendQuery.isLoading ? (
-              <Skeleton className="h-[280px]" />
+              <Skeleton className="min-h-[580px] flex-1" />
             ) : trendQuery.isError ? (
               <ErrorState
                 message={errorMessage(trendQuery.error)}
                 onRetry={() => void trendQuery.refetch()}
               />
             ) : (trendQuery.data ?? []).length === 0 ? (
-              <div className="grid-bg grid h-[280px] place-items-center rounded-tile text-meta text-muted [mask-image:radial-gradient(closest-side,#000_40%,transparent)]">
+              <div className="grid-bg grid min-h-[280px] flex-1 place-items-center rounded-tile text-meta text-muted [mask-image:radial-gradient(closest-side,#000_40%,transparent)]">
                 <span className="label-eyebrow">
                   Bu davr uchun o‘lchov yo‘q
                 </span>
               </div>
             ) : (
-              <TemperatureChart
-                data={trendQuery.data ?? []}
-                bucket={range === '30d' ? 'day' : 'hour'}
-                normTemperature={summary?.normTemperature ?? 60}
-              />
+              <>
+                <section className="flex min-h-[290px] flex-[1.25] flex-col">
+                  <TemperatureChart
+                    data={trendQuery.data ?? []}
+                    bucket={RANGE_BUCKET[range]}
+                    normTemperature={summary?.normTemperature ?? 60}
+                    height="fill"
+                  />
+                </section>
+                <section className="flex min-h-[230px] flex-1 flex-col border-t border-[var(--border-subtle)] pt-3">
+                  <p className="label-eyebrow mb-1">
+                    Holatlar ulushi — o‘lchovlar bo‘yicha
+                  </p>
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <StatusShareChart
+                      data={trendQuery.data ?? []}
+                      bucket={RANGE_BUCKET[range]}
+                      height="fill"
+                    />
+                  </div>
+                </section>
+              </>
             )}
           </CardBody>
         </Card>

@@ -3,7 +3,7 @@ import { memo, useCallback, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { GaugeItem } from '@/shared/api/types';
 import { BOILER_STATUS } from '@/shared/constants/status';
-import { stablePhase } from '@/features/map/flow/flow-geometry';
+import { stablePhase } from '@/features/map/engine/geometry';
 import { cn } from '@/shared/utils/cn';
 import { formatRelativeUz, formatTimeUz } from '@/shared/utils/date';
 import { formatTemperature } from '@/shared/utils/format';

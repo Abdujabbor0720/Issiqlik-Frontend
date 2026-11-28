@@ -10,7 +10,7 @@ import type {
  * HOLAT META'SI — yagona manba.
  *
  * ⚠️ `hex` maydoni SHART va u `index.css` dagi token bilan MOS bo'lishi
- * kerak. Sabab: Leaflet (`divIcon` HTML satri) va Recharts (SVG `fill`)
+ * kerak. Sabab: MapLibre (qatlam ifodalari, marker HTML satri) va Recharts (SVG `fill`)
  * CSS o'zgaruvchisini O'QIY OLMAYDI — ularga haqiqiy rang kerak.
  * Tailwind sinfi esa faqat DOM elementlari uchun ishlaydi.
  *
@@ -177,7 +177,7 @@ export function temperatureHex(value: number | null | undefined): string {
  * xaritada ikkalasi bir nuqtada uchrashadi va bir xil rangda bo'lsa,
  * «qozon to'xtadi» bilan «bitta xona sovuq» ni ajratib bo'lmasdi.
  *
- * ⚠️ `hex` — Leaflet va Recharts uchun (ular CSS o'zgaruvchisini
+ * ⚠️ `hex` — MapLibre va Recharts uchun (ular CSS o'zgaruvchisini
  * o'qiy olmaydi).
  */
 export interface RoomConditionMeta {

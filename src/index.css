@@ -72,7 +72,7 @@
 
   /* ───────── HOLAT RANGLARI ─────────
      ⚠️ `shared/constants/status.ts` bilan MOS bo'lishi SHART: u yerda
-     xarita va grafik uchun hex qiymatlar bor (Leaflet va Recharts CSS
+     xarita va grafik uchun hex qiymatlar bor (MapLibre va Recharts CSS
      o'zgaruvchisini o'qiy olmaydi). */
 
   /* Faol ishlayotgan — ≥ 50 °C */
@@ -709,69 +709,6 @@
   }
 }
 
-/* ───────── Leaflet ustidan yoziladigan uslublar ─────────
-   ⚠️ Leaflet o'z CSS faylini olib keladi va u bizning tokenlarimizni
-   bilmaydi. Shu yerda faqat KO'RINISHI tuzatiladi; tartibga (pozitsiya,
-   z-index) tegilmaydi — ular Leaflet mexanikasining qismi. */
-.leaflet-container {
-  background: transparent;
-  font-family: var(--font-sans);
-  outline: none;
-}
-.leaflet-container a {
-  color: var(--color-brand-600);
-}
-.leaflet-tooltip {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.leaflet-tooltip::before {
-  display: none;
-}
-
-/* ───────── Fon xaritasi (taylar) ─────────
-   ⚠️⚠️ QORONG'I REJIMDA TAYLAR TESKARI RANGGA O'TKAZILADI.
-
-   OpenStreetMap faqat OCH uslubda taylar beradi. To'q interfeysda
-   ular ko'zni qamashtiradigan oq maydon bo'lib, butun ekranni
-   buzardi. `invert` + `hue-rotate(180deg)` juftligi fonni to'q
-   qiladi, lekin ranglarni (yashillik, suv) o'z o'rnida qoldiradi —
-   oddiy `invert` ni yolg'iz qo'llasa, daryo pushti bo'lib chiqardi.
-
-   ⚠️ Filtr FAQAT tayl qatlamiga: butun xaritaga qo'llansa, bizning
-   ko'pburchaklarimiz, belgilarimiz va holat ranglarimiz ham teskari
-   bo'lib, yashil «faol» qizil bo'lib ko'rinardi. */
-.dark .issiqlik-basemap-tiles {
-  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.9)
-    saturate(0.85);
-}
-
-/* ⚠️ YORUG' REJIMDA fon xaritasi KUMUSHRANG. Rangli OSM uslubida yo'llar
-   (to'q sariq), parklar (yashil) va yozuvlar kotyol holati ranglari va
-   oqim kanallari bilan RAQOBATLASHARDI — yashil «faol» kanal yashil park
-   ustida yo'qolib ketardi. Premium kartografiyada ma'lumot qatlami rangli,
-   asos esa betaraf bo'ladi. Qorong'i rejimga tegilmaydi (u yuqorida). */
-html:not(.dark) .issiqlik-tiles-muted {
-  filter: grayscale(0.92) contrast(0.88) brightness(1.06);
-}
-
-/* ⚠️ Atributsiya OLIB TASHLANMAYDI (ODbL talabi), faqat interfeysga
-   moslanadi: Leaflet'ning sukut uslubi katta oq quti bo'lib,
-   xaritaning burchagini yopib turardi. */
-.leaflet-container .leaflet-control-attribution {
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  color: var(--ink-faint);
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 6px 0 0 0;
-  backdrop-filter: blur(4px);
-}
-.leaflet-container .leaflet-control-attribution a {
-  color: var(--ink-muted);
-}
-
 /* Scrollbar — ingichka va betaraf. */
 * {
   scrollbar-width: thin;
@@ -791,101 +728,647 @@ html:not(.dark) .issiqlik-tiles-muted {
   background: transparent;
 }
 
-/* ═══════════════════════ XARITA: OQIM KANALLARI ═══════════════════════
-   Kotyoldan tuman markaziga oqim (`features/map/flow`). Canvas zoom
-   animatsiyasi paytida so'nadi: u taylar bilan birga CSS orqali
-   kattalashmaydi va bir zum kanallar boshqa joyda «osilib» qolardi. */
-.issiqlik-flow-canvas {
-  position: absolute;
-  left: 0;
-  top: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease;
+/* ═══════════════════════ XARITA (MapLibre GL) ═══════════════════════
+   ⚠️ MapLibre o'z CSS'ini olib keladi (`MapCanvas.tsx` da import) va u
+   bizning tokenlarimizni bilmaydi. Shu yerda faqat KO'RINISH tuzatiladi;
+   joylashuv mexanikasiga (marker `transform`i) tegilmaydi.
+
+   ⚠️⚠️ MARKER ELEMENTINING O'ZIGA `transform`/animatsiya QO'YILMAYDI:
+   MapLibre uni har kadrda `style.transform` bilan joylashtiradi va CSS
+   animatsiyasi uni bosib, belgini xaritaning burchagiga «uloqtirardi».
+   Animatsiyalar faqat ICHKI elementlarda. */
+.iss-map .maplibregl-map {
+  font-family: var(--font-sans);
 }
-.issiqlik-flow-canvas.is-zooming {
-  opacity: 0;
-  transition-duration: 0.12s;
+.iss-map .maplibregl-canvas {
+  outline: none;
+}
+.iss-map-vignette {
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    inset 0 0 70px -18px rgb(8 20 40 / 0.22);
+}
+.dark .iss-map-vignette {
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    inset 0 0 90px -10px rgb(0 0 0 / 0.6);
 }
 
-/* KOTYOL — 3D model belgisi. Holat rangi modelda EMAS, ostidagi nur va
-   to'lqinda: model hamma joyda bir xil, tanish obyekt bo'lib qoladi. */
-/* ⚠️ Masshtab (`--s`) poydevordan (transform-origin): langar nuqtasi va
-   kanal boshi joyida qoladi, telefonda faqat model kichrayadi. */
-.iss-boiler {
+/* Atributsiya OLIB TASHLANMAYDI (ODbL talabi) — faqat interfeysga moslanadi. */
+.iss-map .maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  color: var(--ink-faint);
+  font-size: 10px;
+  border-radius: 9px;
+  backdrop-filter: blur(6px);
+}
+.iss-map .maplibregl-ctrl-attrib a {
+  color: var(--ink-muted);
+}
+.dark .iss-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1) brightness(0.85);
+}
+.iss-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  margin: 0 12px 12px 0;
+}
+
+/* «Ctrl + g'ildirak» eslatmasi — tizim uslubida. */
+.iss-map .maplibregl-cooperative-gesture-screen {
+  background: rgb(6 11 19 / 0.5);
+  color: #fff;
+  font: 600 14px/1.4 var(--font-sans);
+  backdrop-filter: blur(2px);
+  z-index: 20;
+}
+
+/* ───────── Ko'rsatma kartasi (popup) ───────── */
+.iss-popup {
+  z-index: 100;
+  pointer-events: none;
+}
+.iss-popup .maplibregl-popup-content {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.iss-popup .maplibregl-popup-tip {
+  display: none;
+}
+.iss-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 236px;
+  max-width: 284px;
+  padding: 13px 13px 10px;
+  border-radius: 13px;
+  background: rgb(8 16 28 / 0.94);
+  color: #fff;
+  font: 400 11.5px/1.5 var(--font-sans);
+  box-shadow:
+    0 0 0 1px rgb(140 175 220 / 0.2),
+    0 24px 48px -16px rgb(2 8 20 / 0.72);
+  backdrop-filter: blur(12px) saturate(1.4);
+  animation: iss-card-in 0.18s var(--ease-out-quint) backwards;
+}
+.iss-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--thermal);
+}
+.iss-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.iss-card__eyebrow {
+  font: 600 9px/1.4 var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(214 226 242 / 0.55);
+}
+.iss-card__title {
+  margin-top: 2px;
+  font: 720 14px/1.25 var(--font-display);
+  font-stretch: 106%;
+  letter-spacing: -0.012em;
+}
+.iss-card__title.is-clamp {
+  display: -webkit-box;
+  margin-top: 7px;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.iss-card__sub {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: rgb(214 226 242 / 0.6);
+}
+.iss-card__pct {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font: 760 21px/1 var(--font-display);
+  font-stretch: 106%;
+  font-variant-numeric: tabular-nums;
+}
+.iss-card__pct small {
+  margin-top: 3px;
+  font: 600 8.5px/1.2 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(214 226 242 / 0.5);
+}
+.iss-card__pct.is-ok {
+  color: #6ccb98;
+}
+.iss-card__pct.is-warn {
+  color: #efb954;
+}
+.iss-card__pct.is-bad {
+  color: #f3948c;
+}
+.iss-card__pct.is-none {
+  color: rgb(214 226 242 / 0.5);
+}
+.iss-card__bar {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  margin: 10px 0 9px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.08);
+}
+.iss-card__bar i {
+  display: block;
+  height: 100%;
+}
+.iss-card__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 14px;
+}
+.iss-card__stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgb(214 226 242 / 0.74);
+}
+.iss-card__stat b {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+}
+.iss-card__stat em {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 650;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.iss-card__stat.is-zero {
+  opacity: 0.45;
+}
+.iss-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  font-size: 10.5px;
+  color: rgb(214 226 242 / 0.6);
+}
+.iss-card__foot em {
+  font-style: normal;
+  font-weight: 650;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.iss-card__foot .is-cold em {
+  color: #7cc8f5;
+}
+.iss-card__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 99px;
+  font: 650 9.5px/1.4 var(--font-sans);
+  color: #fff;
+  background: color-mix(in srgb, var(--st) 30%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st) 60%, transparent);
+}
+.iss-card__chip b {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--st);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--st) 32%, transparent);
+}
+.iss-card__temp {
+  white-space: nowrap;
+  font: 780 26px/1 var(--font-display);
+  font-stretch: 108%;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.iss-card__temp small {
+  margin-left: 1px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.iss-card__hint {
+  margin-top: 8px;
+  font: 600 9px/1.3 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgb(114 179 251 / 0.85);
+}
+@keyframes iss-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+/* ───────── Tuman belgisi: holat halqasi + son + nom ───────── */
+.iss-dbadge {
+  display: flex;
+  width: 132px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.iss-dbadge__disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(8 20 40 / 0.22),
+    0 10px 22px -8px rgb(8 20 40 / 0.5);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    transform 0.28s var(--ease-out-expo),
+    box-shadow 0.28s ease;
+  animation: iss-pop 0.6s var(--ease-out-expo) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.iss-dbadge__disc:hover,
+.iss-dbadge__disc:focus-visible {
+  outline: none;
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--color-brand-500) 38%, transparent),
+    0 12px 26px -8px rgb(8 20 40 / 0.55);
+}
+.iss-ring {
+  position: absolute;
+  inset: 0;
+}
+.iss-ring__track {
+  fill: none;
+  stroke: var(--surface-sunken);
+}
+.iss-ring__arc {
+  fill: none;
+  transition:
+    stroke-dasharray 0.9s var(--ease-out-expo),
+    stroke-dashoffset 0.9s var(--ease-out-expo);
+  animation: iss-ring-draw 1.1s var(--ease-out-expo) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms + 140ms);
+}
+.iss-dbadge__num {
+  position: relative;
+  font-family: var(--font-display);
+  font-weight: 780;
+  font-stretch: 108%;
+  letter-spacing: -0.02em;
+  color: var(--ink-strong);
+  font-variant-numeric: tabular-nums;
+}
+.iss-dbadge__name {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink-strong) 10%, transparent),
+    0 3px 8px -3px rgb(8 30 60 / 0.35);
+  font: 600 10.5px/1.45 var(--font-sans);
+  color: var(--ink-strong);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+.iss-dbadge.has-name .iss-dbadge__name {
+  opacity: 1;
+  transform: none;
+}
+
+/* ⚠️ 3D da tuman halqalari va sonarlar YASHIRILADI: ular ekranga
+   «yopishgan» HTML va qiya xaritadagi issiqlik ustunlarini to'sib qo'yardi.
+   Faqat nom qoladi — mo'ljal uchun. */
+.iss-map[data-3d='true'] .iss-sonar {
+  display: none;
+}
+/* ⚠️ Disk `display:none` EMAS: u tumanni tanlashning yagona klaviatura
+   yo'li. Ko'rinmaydi, sichqonchaga xalaqit bermaydi, lekin Tab bilan
+   fokuslanadi va fokusda ko'rinadi. */
+.iss-map[data-3d='true'] .iss-dbadge__disc {
+  opacity: 0;
+  pointer-events: none;
+}
+.iss-map[data-3d='true'] .iss-dbadge__disc:focus-visible {
+  opacity: 1;
+}
+.iss-map[data-3d='true'] .iss-dbadge__name {
+  opacity: 0.92;
+  transform: none;
+}
+
+/* ───────── Kotyol pini (tuman ko'rinishi) ───────── */
+.iss-pin {
   position: relative;
   display: block;
-  cursor: pointer;
-  transform-origin: 50% 86%;
-  transform: scale(var(--s, 1));
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  width: var(--head);
+  height: calc(var(--head) + 9px);
 }
-.iss-boiler:hover {
-  transform: translateY(-3px) scale(calc(var(--s, 1) * 1.14));
-}
-.iss-boiler__img {
+.iss-pin::after {
+  content: '';
   position: absolute;
-  left: 0;
-  bottom: 5px;
+  left: 50%;
+  bottom: -3px;
+  width: 16px;
+  height: 6px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(8 20 40 / 0.38), transparent);
   pointer-events: none;
-  user-select: none;
-  /* Ikki qavat soya: yaqin (kontakt) va uzoq (havo) — model xaritada
-     «yopishtirilgan rasm» emas, yer ustida turgan obyekt bo'lib ko'rinadi. */
-  /* Oq hoshiya (ikki qavat) — kulrang model har qanday fon ustida
-     siluet bo'lib ajralib turadi; keyin kontakt va havo soyalari. */
-  filter: drop-shadow(0 0 0.6px #fff) drop-shadow(0 0 0.6px #fff)
-    drop-shadow(0 1px 1px rgb(8 20 40 / 0.4))
-    drop-shadow(0 8px 8px rgb(8 20 40 / 0.3));
 }
-/* Poydevor ostidagi holat nuri. */
-.iss-boiler__glow {
+.iss-pin__head {
   position: absolute;
-  left: 50%;
-  bottom: -2px;
-  width: 62px;
-  height: 20px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--st-glow), var(--st-soft));
-}
-/* Sovuq xonasi bor bino — poydevor atrofida ko'k halqa (xarita afsonasi bilan bir xil). */
-.iss-boiler.is-cold .iss-boiler__glow {
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  width: var(--head);
+  height: var(--head);
+  place-items: center;
+  border-radius: 32%;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--st) 78%, #fff) 0%,
+    var(--st) 52%,
+    color-mix(in srgb, var(--st) 82%, #000) 100%
+  );
   box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 3.5px #0284c7;
+    0 0 0 2px #fff,
+    0 2px 4px rgb(8 20 40 / 0.28),
+    0 12px 20px -8px color-mix(in srgb, var(--st) 70%, rgb(8 20 40));
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition: transform 0.28s var(--ease-out-expo);
 }
-/* Holat to'lqini — kotyoldan tarqaladi (kanal boshi). */
-.iss-boiler__pulse {
+.dark .iss-pin__head {
+  box-shadow:
+    0 0 0 2px #0b1626,
+    0 0 0 3px color-mix(in srgb, var(--st) 55%, transparent),
+    0 12px 22px -8px color-mix(in srgb, var(--st) 60%, #000);
+}
+.iss-pin__head svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+}
+.iss-pin.is-hover .iss-pin__head,
+.iss-pin__head:hover,
+.iss-pin__head:focus-visible {
+  transform: translateY(-3px) scale(1.12);
+}
+.iss-pin__head:focus-visible {
+  outline: 2px solid var(--color-brand-400);
+  outline-offset: 3px;
+}
+.iss-pin__tip {
   position: absolute;
+  top: calc(var(--head) - 6px);
   left: 50%;
-  bottom: -2px;
-  width: 62px;
-  height: 20px;
-  margin-left: -31px;
-  border-radius: 50%;
-  border: 1.5px solid var(--st);
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 0 0 3px 0;
+  background: var(--st);
+  box-shadow: 2px 2px 0 0 #fff;
+  transform: rotate(45deg);
+}
+.dark .iss-pin__tip {
+  box-shadow: 2px 2px 0 0 #0b1626;
+}
+.iss-pin__temp {
+  position: absolute;
+  top: 5px;
+  left: calc(var(--head) + 5px);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink-strong) 10%, transparent),
+    0 3px 8px -3px rgb(8 30 60 / 0.35);
+  font: 720 11px/1.5 var(--font-display);
+  font-stretch: 104%;
+  color: var(--ink-strong);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.iss-pin__temp {
+  transition: opacity 0.2s ease;
+}
+.iss-pin.no-temp .iss-pin__temp {
   opacity: 0;
-  animation: iss-boiler-pulse 2.4s cubic-bezier(0.22, 0.7, 0.3, 1) infinite;
+}
+.iss-pin.is-hover .iss-pin__temp {
+  opacity: 1;
+}
+.iss-pin[data-status='offline'] .iss-pin__temp {
+  color: var(--ink-faint);
+}
+.iss-pin[data-status='offline'] .iss-pin__head svg {
+  opacity: 0.78;
+}
+.iss-pin__cold {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 99px;
+  background: #0284c7;
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.iss-pin__sonar {
+  position: absolute;
+  top: calc(var(--head) / 2);
+  left: calc(var(--head) / 2);
+  width: calc(var(--head) * 1.15);
+  height: calc(var(--head) * 1.15);
+  margin: calc(var(--head) * -0.575) 0 0 calc(var(--head) * -0.575);
+  border: 2px solid var(--st);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: iss-sonar 2.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
   animation-delay: var(--delay, 0s);
 }
-@keyframes iss-boiler-pulse {
+.iss-pin__sonar.is-late {
+  animation-delay: calc(var(--delay, 0s) + 1.3s);
+}
+
+/* ───────── Viloyat ko'rinishi: «ishlamayapti» sonari ───────── */
+.iss-sonar {
+  position: relative;
+  display: block;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.iss-sonar i {
+  position: absolute;
+  top: -15px;
+  left: -15px;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--st);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--st) 26%, transparent),
+    transparent
+  );
+  opacity: 0;
+  animation: iss-sonar 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  animation-delay: var(--delay, 0s);
+}
+.iss-sonar i + i {
+  animation-delay: calc(var(--delay, 0s) + 1.4s);
+}
+@keyframes iss-sonar {
   0% {
-    transform: scale(0.5);
-    opacity: 0.7;
+    transform: scale(0.3);
+    opacity: 0.9;
   }
   100% {
-    transform: scale(1.75);
+    transform: scale(1.9);
     opacity: 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .iss-boiler,
-  .issiqlik-flow-canvas {
-    transition: none;
+
+/* Tor xarita (telefon) — sonar kichikroq, 16 tuman belgisi orasida
+   «dog'» bo'lib qolmasin. */
+.iss-map[data-compact='true'] .iss-sonar i {
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+}
+
+/* Jonli o'zgarish — bir martalik to'lqin. */
+.iss-ripple {
+  position: relative;
+  display: block;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.iss-ripple i {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--st);
+  border-radius: 50%;
+  opacity: 0;
+  animation: iss-ripple 1.9s var(--ease-out-quint) forwards;
+}
+.iss-ripple i:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.iss-ripple i:nth-child(3) {
+  animation-delay: 0.5s;
+}
+@keyframes iss-ripple {
+  0% {
+    transform: scale(0.2);
+    opacity: 1;
   }
-  .iss-boiler__pulse {
-    animation: none;
-    opacity: 0.35;
-    transform: scale(1.2);
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+/* Qo'shni hudud yorlig'i — «xarita yozuvi», ma'lumot emas. */
+.iss-neighbour {
+  font: 600 9.5px/1.4 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  pointer-events: none;
+  text-shadow:
+    0 0 6px var(--canvas),
+    0 0 2px var(--canvas);
+}
+
+/* Rejim tugmasidagi kichik belgilar. */
+.iss-thermal-dot {
+  background: linear-gradient(135deg, #2fa8f0, #ffd27a 50%, #ff5a1f);
+}
+.iss-status-dot {
+  background: conic-gradient(
+    #118a56 0 50%,
+    #e09e21 0 70%,
+    #c8362c 0 85%,
+    #637386 0
+  );
+}
+
+/* Tuman paneli va holat halqasi (React). */
+.iss-panel-in {
+  animation: iss-panel-in 0.5s var(--ease-out-expo) backwards;
+}
+.iss-ring-arc {
+  animation: iss-ring-draw 1.2s var(--ease-out-expo) backwards;
+  transition:
+    stroke-dasharray 0.7s var(--ease-out-expo),
+    stroke-dashoffset 0.7s var(--ease-out-expo);
+}
+@keyframes iss-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes iss-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+@keyframes iss-ring-draw {
+  from {
+    stroke-dasharray: 0 600;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iss-card,
+  .iss-dbadge__disc,
+  .iss-ring__arc,
+  .iss-ring-arc,
+  .iss-panel-in,
+  .iss-pin__sonar,
+  .iss-sonar i,
+  .iss-ripple i {
+    animation: none !important;
+  }
+  .iss-pin__sonar {
+    opacity: 0.45;
   }
 }
 
@@ -1234,5 +1717,133 @@ html:not(.dark) .issiqlik-tiles-muted {
   }
   .ember {
     display: none;
+  }
+}
+
+/* ═══════════════════════ DASHBOARD: KO'RSATKICHLAR ═══════════════════════
+   ⚠️ Barcha doimiy animatsiyalar faqat `transform`/`opacity` — brauzer ularni
+   kompozitorda bajaradi va sahifa qayta chizilmaydi (eski ofis kompyuterida
+   ham silliq). «Harakatni kamaytirish» yoqilgan bo'lsa — to'xtaydi. */
+
+/* Sparkline: chapdan o'ngga «ochiladi» (`clip-path`).
+   ⚠️ `stroke-dasharray` + `pathLength` hiylasi EMAS: `non-scaling-stroke`
+   bilan ba'zi brauzerlar `pathLength` ni e'tiborsiz qoldirib, chiziqni
+   1px-1px nuqtali qilib qo'yardi. */
+.spark-svg {
+  animation: spark-reveal 1.3s var(--ease-out-expo) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms + 200ms);
+}
+@keyframes spark-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* Oxirgi nuqta — «hozir» (sokin to'lqin, `rail-live` bilan bir ritm). */
+.spark-dot {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.spark-dot::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 1.5px solid var(--spark);
+  opacity: 0;
+  animation: spark-ping 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes spark-ping {
+  0% {
+    transform: scale(0.5);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+/* Asosiy halqa ortidagi issiqlik nuri — juda sekin «nafas». */
+.kpi-heat {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 127 31 / 0.16),
+    rgb(255 90 31 / 0.06) 55%,
+    transparent
+  );
+  animation: kpi-breathe 6s var(--ease-in-out-sine) infinite;
+}
+.dark .kpi-heat {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 127 31 / 0.2),
+    rgb(255 90 31 / 0.07) 55%,
+    transparent
+  );
+}
+@keyframes kpi-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+/* Termometr «boshi» — joriy qiymat, o'z rangida yumshoq nur. */
+.kpi-thumb {
+  box-shadow: 0 0 0 0 var(--glow);
+  transition: left 0.9s var(--ease-out-expo);
+  animation: kpi-thumb-glow 2.8s ease-in-out infinite;
+}
+@keyframes kpi-thumb-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 3px color-mix(in srgb, var(--glow) 0%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--surface),
+      0 0 0 8px color-mix(in srgb, var(--glow) 22%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spark-svg,
+  .spark-dot::after,
+  .kpi-heat,
+  .kpi-thumb {
+    animation: none !important;
+  }
+  .kpi-thumb {
+    box-shadow: 0 0 0 3px var(--surface);
+  }
+}
+
+/* Grafikdagi oxirgi nuqta — «hozir» to'lqini. */
+.chart-live-ring {
+  animation: chart-live 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+@keyframes chart-live {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-live-ring {
+    animation: none;
+    opacity: 0;
   }
 }

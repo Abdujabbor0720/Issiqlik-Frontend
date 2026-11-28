@@ -3,7 +3,7 @@
 Qozonxonalarni real vaqtda monitoring qilish tizimining veb-interfeysi.
 
 **Stek:** React 19 · Vite · TypeScript · Tailwind CSS v4 · Zustand ·
-TanStack Query · Leaflet · Recharts · Socket.IO
+TanStack Query · MapLibre GL · Recharts · Socket.IO
 
 Backend alohida papkada: `../Issiqlik`
 
@@ -43,8 +43,8 @@ qachon chalkashmaydi**. Agar brend ham yashil bo'lsa, «faol menyu» bilan
 «faol kotyol» bir xil rangda bo'lib qolardi.
 
 ⚠️ Holat ranglarining hex qiymatlari `src/shared/constants/status.ts` da
-ham bor va CSS tokenlari bilan **mos turishi shart**: Leaflet (`divIcon`
-HTML satri) va Recharts (SVG `fill`) CSS o'zgaruvchisini o'qiy olmaydi.
+ham bor va CSS tokenlari bilan **mos turishi shart**: MapLibre (marker va qatlam ranglari —
+HTML satr va ifodalar) va Recharts (SVG `fill`) CSS o'zgaruvchisini o'qiy olmaydi.
 
 ### Tartib
 
@@ -102,8 +102,8 @@ qayta olib bo'lmaydi — faqat yangisini generatsiya qilish mumkin.
 | Xarita **har doim hamma tumanni** so'raydi | Tanlov rang bilan ko'rsatiladi; tanlanganlarnigina so'rasak, qolgan tumanlar yo'qolib, tanlovni bekor qilib bo'lmasdi |
 | WebSocket hodisasi **keshni bekor qiladi**, qo'lda yozmaydi | Agregatlarni mijozda hisoblash server hisobidan asta-sekin ajralib ketardi |
 | Token yangilash — **bitta va'da** | Dashboard 8 ta parallel so'rov yuboradi; har biri alohida `refresh` yuborsa, rotatsiya tufayli 7 tasi tizimdan chiqarib yuborardi |
-| Sahifalar **lazy** | Leaflet + Recharts ~550 KB; login sahifasi ularni yuklamasligi kerak |
-| Nuqtalar **faqat tanlov bo'lganda** | Butun viloyat bo'yicha ~1700 marker — Leaflet har birini DOM elementi qilib chizadi va xarita qotib qoladi |
+| Sahifalar va xarita **lazy** | MapLibre (~285 KB gzip) faqat xarita chizilganda yuklanadi; login sahifasi va dashboard raqamlari uni kutmaydi |
+| Viloyatda kotyollar — **WebGL nuqta**, tumanda — HTML pin | 2000 ta DOM marker xaritani qotirardi; WebGL'da bu bitta chizish buyrug'i |
 
 ---
 
@@ -135,37 +135,41 @@ npm run preview      # build natijasini ko'rish
 
 ## 6. Xarita va fon (basemap)
 
-Xarita — **[Leaflet](https://leafletjs.com/)**. ⚠️ Leaflet'ning o'zida
-xarita YO'Q: u faqat **render** qiladi va taylarni (256×256 rasm
-bo'laklari) tashqi serverdan oladi.
+Xarita — **[MapLibre GL JS](https://maplibre.org/)** (WebGL, vektor).
+Kod: `src/features/map/` — `MapCanvas.tsx` (komponent), `engine/style.ts`
+(fon uslubi), `engine/layers.ts` (tumanlar, kotyollar, termal, 3D),
+`engine/markers.ts` (tuman belgilari, kotyol pinlari, ko'rsatmalar).
 
-**Sukut bo'yicha — OpenStreetMap:** bepul, **API kalit va bank kartasi
-kerak emas**. Xarita ustidagi qatlam tugmasi bilan fonni o'chirib,
-toza ko'k ko'rinishga qaytish mumkin.
+- **Fon — vektor, o'zimizning uslub.** Sokin «nazorat markazi» ranglari
+  (yorug' va haqiqiy to'q rejim), hamma yozuvlar **lotinda** (`name:latin`).
+  Viloyat tashqarisi xiralashtiriladi, kontur yorug' chiziq bilan ajratiladi.
+- **Sukut bo'yicha — OpenFreeMap:** bepul, API kalit va ro'yxatdan o'tish
+  kerak emas. ⚠️ Fon yetib kelmasa ham (internet yo'q) ma'lumot qatlamlari
+  chiziladi: ular `style.load` da qo'shiladi, tayllarni kutmaydi.
+- **Rejimlar:** «Holat» (kotyol toifasi ranglari) va «Harorat» (termal
+  shkala — `shared/constants/thermal.ts`, dashboard bilan AYNI).
+  **3D** — qiya kamera va issiqlik ustunlari (balandligi va rangi — harorat).
+- **Animatsiyalar ma'noli va arzon:** «ishlamayapti» kotyolda sonar,
+  holati shu daqiqada o'zgargan kotyolda bir martalik to'lqin, kamera
+  parvozi. Hammasi CSS (kompozitor) — xarita bekorga qayta chizilmaydi.
+- **Kotyol belgisi** — `shared/ui/BoilerIcon.tsx` (Pictogrammers MDI
+  `water-boiler`, Apache-2.0, alanga oynasi qo'shilgan). Menyu, KPI va
+  xarita pini — bitta manba.
 
-⚠️ **Atributsiya olib tashlanmaydi.** OpenStreetMap ma'lumoti ODbL
-litsenziyasida — manba ko'rsatilmasa, foydalanish litsenziyani buzadi.
-Leaflet uni o'zi boshqaradi: tayl qatlami qo'shilganda «© OpenStreetMap
-hissadorlari» paydo bo'ladi, olib tashlanganda yo'qoladi.
+⚠️ **Atributsiya olib tashlanmaydi** (ODbL): MapLibre uni TileJSON'dan
+oladi va burchakda ko'rsatadi; tor ekranda «i» tugmasi ortida.
 
-⚠️ Qorong'i rejimda taylar CSS filtri bilan teskari rangga o'tkaziladi
-(`invert` + `hue-rotate`): OSM faqat och uslubda taylar beradi va to'q
-interfeysda ular ko'zni qamashtiruvchi oq maydon bo'lib qolardi.
-Filtr **faqat tayl qatlamiga** qo'llanadi — butun xaritaga qo'llansa,
-holat ranglari ham teskari bo'lib, yashil «faol» qizil ko'rinardi.
-
-### Boshqa xizmatga o'tish
-
-Faqat ikki qatorni to'ldiring, kodga tegish shart emas:
+### O'z serveringiz yoki boshqa xizmat
 
 ```ini
+# Vektor (OpenMapTiles sxemasi) — tavsiya etiladi:
+VITE_MAP_TILES_URL=https://tiles.example.uz/planet
+VITE_MAP_GLYPHS_URL=https://tiles.example.uz/fonts/{fontstack}/{range}.pbf
+
+# Yoki eski rastr usul (to'ldirilsa, vektordan ustun):
 VITE_BASEMAP_URL=https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=KALIT
 VITE_BASEMAP_ATTRIBUTION=&copy; MapTiler &copy; OpenStreetMap hissadorlari
 ```
-
-⚠️ Google Maps taylarini Leaflet'ga to'g'ridan-to'g'ri ulab **bo'lmaydi**
-(litsenziya taqiqlaydi) — buning uchun Google'ning o'z JS API si va
-billing hisobi kerak.
 
 ## 7. Muhit o'zgaruvchilari
 

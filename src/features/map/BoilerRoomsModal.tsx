@@ -27,7 +27,7 @@ const TEMP_DARK: Record<BoilerStatus, string> = {
 /**
  * XARITADAGI NUQTA BOSILGANDA — bino va uning xonalari.
  *
- * ⚠️ Leaflet `Popup` EMAS, oddiy oyna: nuqta 12px, uning ustidagi
+ * ⚠️ Xarita `Popup` i EMAS, oddiy oyna: nuqta 12px, uning ustidagi
  * popup telefonda barmoq bilan yopilmay, xaritani surishga xalal
  * berardi. Oyna esa klaviatura (Esc) va ekran o'quvchi bilan ham
  * ishlaydi.

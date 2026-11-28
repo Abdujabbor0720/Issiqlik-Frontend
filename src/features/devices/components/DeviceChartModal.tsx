@@ -274,7 +274,11 @@ export function DeviceChartModal({
                 axisLine={false}
                 width={46}
                 domain={['auto', 'auto']}
-                tickFormatter={(value: number) => `${value}°`}
+                tickFormatter={(value: number) =>
+                  /* ⚠️ `dataMax + 10` kasr bo'ladi (56.98999…) va to'liq yozilsa,
+                     tor o'qda faqat oxiri («999°») ko'rinib qolardi. */
+                  `${Number(value.toFixed(1)).toString().replace('.', ',')}°`
+                }
               />
               {isRoom && hasHumidity ? (
                 <YAxis

@@ -37,9 +37,9 @@ import { DistrictMap } from './DistrictMap';
  * «umumiy manzara» uchun, bu yerda esa u ISH VOSITASI: foydalanuvchi
  * tumanlarni taqqoslaydi, nuqtalarni ochadi, kesimlarni almashtiradi.
  *
- * ⚠️ Nuqtalar FAQAT tanlov bo'lganda yuklanadi. Butun viloyat
- * bo'yicha ular ~1700 ta marker bo'lardi: Leaflet har birini alohida
- * DOM elementi qilib chizadi va xarita harakatlanmay qoladi.
+ * ⚠️ Viloyat ko'rinishida kotyollar WebGL nuqtalar (DOM emas) — 2000 ta
+ * bo'lsa ham xarita qotmaydi; tuman ochilganda ular bosiladigan HTML
+ * pinlarga aylanadi (`MapCanvas.tsx`).
  */
 export function MapPage() {
   const districtId = useFiltersStore((state) => state.districtId);

@@ -14,6 +14,10 @@ interface ImportMetaEnv {
   readonly VITE_SOCKET_URL?: string;
   readonly VITE_BASEMAP_URL?: string;
   readonly VITE_BASEMAP_ATTRIBUTION?: string;
+  /** Vektor fon: TileJSON manzili (bo'sh — OpenFreeMap). */
+  readonly VITE_MAP_TILES_URL?: string;
+  /** Vektor fon yozuvlari: `{fontstack}/{range}.pbf` shabloni. */
+  readonly VITE_MAP_GLYPHS_URL?: string;
 }
 
 interface ImportMeta {

@@ -105,13 +105,18 @@ export function formatRelativeUz(
  * ⚠️ Kunlik qadam bo'lsa sana, soatlik bo'lsa vaqt: ikkalasi ham
  * ko'rsatilsa, 24 ta yorliq bir-biriga tegib ketardi.
  */
-export function formatAxisLabel(iso: string, bucket: 'hour' | 'day'): string {
+export function formatAxisLabel(
+  iso: string,
+  bucket: 'hour' | 'day' | 'dayHour',
+): string {
   const d = toTashkent(iso);
   if (!d) return '';
-  if (bucket === 'day') {
-    return `${d.getUTCDate()}-${MONTHS_UZ[d.getUTCMonth()].slice(0, 3)}`;
-  }
-  return `${String(d.getUTCHours()).padStart(2, '0')}:00`;
+  const day = `${d.getUTCDate()}-${MONTHS_UZ[d.getUTCMonth()].slice(0, 3)}`;
+  if (bucket === 'day') return day;
+  const hour = `${String(d.getUTCHours()).padStart(2, '0')}:00`;
+  /* ⚠️ Bir necha KUNLIK soatlik grafik (7 kun): faqat «14:00» yozilsa,
+     o'qda yetti marta bir xil yorliq chiqib, qaysi kun ekani bilinmasdi. */
+  return bucket === 'dayHour' ? `${day} ${hour}` : hour;
 }
 
 /** `<input type="date">` uchun — EKRANGA chiqarilmaydi. */

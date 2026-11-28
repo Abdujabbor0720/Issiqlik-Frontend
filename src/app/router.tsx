@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { LoginPage } from '@/features/auth/LoginPage';
 
 /*
- * ⚠️ Sahifalar KECHIKTIRIB yuklanadi (`lazy`). Xarita (Leaflet) va
+ * ⚠️ Sahifalar KECHIKTIRIB yuklanadi (`lazy`). Xarita (MapLibre) va
  * grafiklar (Recharts) birgalikda ~400 KB: ular asosiy bo'lakda
  * qolsa, LOGIN sahifasi ham shu hajmni yuklab o'tirardi — ya'ni
  * tizimga kirmagan odam xarita kutubxonasini kutardi.

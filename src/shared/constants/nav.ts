@@ -6,7 +6,6 @@ import {
   Cpu,
   ShieldAlert,
   HardDriveDownload,
-  Flame,
   Gauge,
   LayoutDashboard,
   Library,
@@ -15,6 +14,7 @@ import {
   UserCog,
   Users,
 } from 'lucide-react';
+import { BoilerIcon } from '../ui/BoilerIcon';
 import { BRAND } from './brand';
 import type { LucideIcon } from 'lucide-react';
 
@@ -92,7 +92,8 @@ export const NAV_ITEMS: NavItem[] = [
   {
     to: '/boilers',
     label: 'Kotyollar',
-    icon: Flame,
+    /* Tizimning yagona qozon belgisi — xarita pini bilan AYNI. */
+    icon: BoilerIcon,
     permission: 'boilers.view',
     group: 'main',
   },

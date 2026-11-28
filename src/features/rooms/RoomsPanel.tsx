@@ -755,7 +755,11 @@ function RoomsChart({
                   (max: number) =>
                     Math.ceil(Math.max(max, thresholds.normC) + 2),
                 ]}
-                tickFormatter={(value: number) => `${value}°`}
+                tickFormatter={(value: number) =>
+                  /* ⚠️ `dataMax + 10` kasr bo'ladi (56.98999…) va to'liq yozilsa,
+                     tor o'qda faqat oxiri («999°») ko'rinib qolardi. */
+                  `${Number(value.toFixed(1)).toString().replace('.', ',')}°`
+                }
               />
               <ReferenceLine
                 y={thresholds.normC}

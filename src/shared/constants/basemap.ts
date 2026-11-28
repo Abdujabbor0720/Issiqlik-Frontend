@@ -1,91 +1,76 @@
 /**
- * FON XARITASI (basemap) — Leaflet uchun tayl (tile) manbalari.
+ * FON XARITASI (basemap) — vektor taylar manbasi.
  *
- * ⚠️⚠️ LEAFLET'NING O'ZIDA XARITA YO'Q. U faqat RENDER qiladi:
- * taylarni (256×256 rasm bo'laklari) tashqi serverdan oladi va
- * ustiga bizning ko'pburchak va nuqtalarimizni chizadi. Shuning
- * uchun «Leaflet'ni uladim» degani hali xarita ko'rinadi degani emas
- * — tayl manbasi ham ko'rsatilishi SHART.
+ * ⚠️⚠️ VEKTOR, rastr EMAS. Xarita MapLibre GL (WebGL) bilan chiziladi va
+ * fon — tayyor rasm bo'laklari emas, XOM geometriya (yo'llar, suv, aholi
+ * punktlari). Uslubni (ranglar, qaysi yo'l qaysi zoomda, yozuv tili) biz
+ * O'ZIMIZ belgilaymiz — `features/map/engine/style.ts`. Shu tufayli:
+ *   • yozuvlar BIR alifboda (lotin): rastr OSM'da qo'shni Qirg'iziston
+ *     tomonidagi nomlar kirillda chiqib, xarita aralash ko'rinardi;
+ *   • qorong'i rejim — haqiqiy to'q uslub, rasmni teskari bo'yash emas;
+ *   • zoom silliq (kasrli), yozuvlar har masshtabda tiniq.
  *
- * ⚠️ Sukut — OpenStreetMap: leafletjs.com ning rasmiy qo'llanmasidagi
- * manba, BEPUL, API kalit va bank kartasi KERAK EMAS.
+ * ⚠️ Sukut — OpenFreeMap: BEPUL, API kalit va ro'yxatdan o'tish KERAK EMAS,
+ * tijoriy foydalanishga ruxsat bor. Ma'lumot — OpenStreetMap (ODbL),
+ * sxema — OpenMapTiles.
  *
- * ⚠️⚠️ ATRIBUTSIYA MAJBURIY va olib tashlanmaydi. OpenStreetMap
- * ma'lumoti ODbL litsenziyasida: manba ko'rsatilmasa, foydalanish
- * litsenziyani buzadi. Shuning uchun u `attribution` maydonida
- * qotirib yozilgan va Leaflet uni xarita burchagida ko'rsatadi.
+ * ⚠️⚠️ ATRIBUTSIYA MAJBURIY va olib tashlanmaydi: MapLibre uni manbaning
+ * TileJSON'idan o'zi oladi va xarita burchagida ko'rsatadi.
  */
 
-export interface BasemapProvider {
-  id: string;
-  label: string;
+export interface BasemapConfig {
+  /**
+   * `vector` — OpenMapTiles sxemasidagi vektor taylar (sukut);
+   * `raster` — `.env` da berilgan XYZ rasm manzili (eski sozlama bilan moslik).
+   */
+  kind: 'vector' | 'raster';
+  /** Vektor: TileJSON manzili. Rastr: `{z}/{x}/{y}` shablonli manzil. */
   url: string;
+  /** Yozuv shriftlari (`{fontstack}/{range}.pbf`). */
+  glyphs: string;
+  /** Rastr manba uchun atributsiya (vektorda TileJSON'dan olinadi). */
   attribution: string;
-  maxZoom: number;
-  /** Qorong'i rejimda taylar teskari rangga o'tkazilsinmi. */
-  invertOnDark: boolean;
-  subdomains?: string;
 }
 
-/**
- * ⚠️ `{s}` (subdomen) ISHLATILMAYDI. OpenStreetMap 2021-yildan beri
- * bitta `tile.openstreetmap.org` manzilini tavsiya qiladi: eski
- * `a./b./c.` shakli HTTP/2 da foyda bermaydi va ularning siyosatida
- * tavsiya etilmaydi.
- */
-const OSM: BasemapProvider = {
-  id: 'osm',
-  label: 'Ko‘chalar (OpenStreetMap)',
-  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  attribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> hissadorlari',
-  /*
-   * ⚠️ `maxZoom: 19` — OSM taylari aynan shu darajagacha mavjud.
-   * Balandroq qo'yilsa, Leaflet bo'sh (kulrang) kataklarni so'rab,
-   * xaritada «teshiklar» hosil qilardi.
-   */
-  maxZoom: 19,
-  invertOnDark: true,
-};
+const OPENFREEMAP_TILES = 'https://tiles.openfreemap.org/planet';
+const OPENFREEMAP_GLYPHS =
+  'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+
+const env = import.meta.env;
+const RASTER_URL = (env.VITE_BASEMAP_URL ?? '').trim();
+const RASTER_ATTRIBUTION = (env.VITE_BASEMAP_ATTRIBUTION ?? '').trim();
+const VECTOR_URL = (env.VITE_MAP_TILES_URL ?? '').trim();
+const GLYPHS_URL = (env.VITE_MAP_GLYPHS_URL ?? '').trim();
 
 /**
- * ⚠️ `.env` dagi manzil OSM O'RNINI oladi, unga qo'shilmaydi:
- * ikkita fon bir-birining ustida chizilsa, pastdagisi behuda
- * trafik bo'lib qolardi.
+ * ⚠️ `.env` dagi ESKI rastr sozlamasi (`VITE_BASEMAP_URL`) hamon ishlaydi va
+ * u vektor fondan USTUN: kimdir o'z rastr serverini ulagan bo'lsa, yangilanish
+ * uni jimgina OpenFreeMap'ga almashtirib qo'ymasligi kerak.
  *
- * MapTiler / Carto / Stadia kabi xizmatga o'tish uchun faqat
- * `VITE_BASEMAP_URL` va `VITE_BASEMAP_ATTRIBUTION` yoziladi — kodga
- * tegilmaydi.
+ * ⚠️ O'z vektor serveringiz (masalan, tashqi internetga chiqmaydigan
+ * tarmoqda) — `VITE_MAP_TILES_URL` (TileJSON) va `VITE_MAP_GLYPHS_URL`.
  */
-const CUSTOM_URL = (import.meta.env.VITE_BASEMAP_URL ?? '').trim();
-const CUSTOM_ATTRIBUTION = (
-  import.meta.env.VITE_BASEMAP_ATTRIBUTION ?? ''
-).trim();
-
-export const BASEMAP: BasemapProvider = CUSTOM_URL
+export const BASEMAP: BasemapConfig = RASTER_URL
   ? {
-      id: 'custom',
-      label: 'Fon xaritasi',
-      url: CUSTOM_URL,
-      /*
-       * ⚠️ Atributsiya bo'sh qoldirilmaydi. Deyarli har bir tayl
-       * xizmati uni talab qiladi va bo'sh satr «talab bajarilmadi»
-       * degani — shuning uchun hech bo'lmasa umumiy matn qoladi.
-       */
-      attribution: CUSTOM_ATTRIBUTION || 'Fon xaritasi manbasi',
-      maxZoom: 20,
-      /* ⚠️ Maxsus manba ko'pincha o'zining to'q uslubiga ega —
-         uni teskari rangga o'tkazish uni BUZARDI. */
-      invertOnDark: false,
+      kind: 'raster',
+      url: RASTER_URL,
+      glyphs: GLYPHS_URL || OPENFREEMAP_GLYPHS,
+      /* ⚠️ Bo'sh qoldirilmaydi: deyarli har bir tayl xizmati atributsiyani
+         talab qiladi va bo'sh satr «talab bajarilmadi» degani. */
+      attribution: RASTER_ATTRIBUTION || 'Fon xaritasi manbasi',
     }
-  : OSM;
+  : {
+      kind: 'vector',
+      url: VECTOR_URL || OPENFREEMAP_TILES,
+      glyphs: GLYPHS_URL || OPENFREEMAP_GLYPHS,
+      attribution: '',
+    };
 
 /**
  * Fon xaritasi sukut bo'yicha YOQILGANMI.
  *
- * ⚠️ Yoqilgan: foydalanuvchi uchun «bu qozonxona aynan qayerda»
- * degan savolga javob faqat ko'chalar bilan paydo bo'ladi. Toza
- * ko'rinish (fonsiz) esa bitta bosish bilan qaytariladi — xarita
- * ustidagi tugmadan.
+ * ⚠️ Yoqilgan: «bu qozonxona aynan qayerda» degan savolga javob faqat
+ * yo'llar va aholi punktlari bilan paydo bo'ladi. Toza ko'rinish (faqat
+ * tumanlar) xarita ustidagi tugma bilan qaytariladi.
  */
 export const BASEMAP_DEFAULT_ON = true;
