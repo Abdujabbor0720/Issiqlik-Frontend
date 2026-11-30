@@ -69,6 +69,9 @@ const SPEED: Record<BoilerStatus, number> = {
 
 type Curve = {
   flow: FlowItem;
+  /** Kotyolning HAQIQIY ekran nuqtasi (pin surilgan bo'lsa, x0/y0 dan farq qiladi). */
+  tx: number;
+  ty: number;
   x0: number;
   y0: number;
   cx: number;
@@ -284,7 +287,18 @@ export class FlowOverlay {
       const y1 = s * s * y0 + 2 * s * tEnd * qy + tEnd * tEnd * hub.y;
       const chord = Math.hypot(x1 - x0, y1 - y0);
       const poly = Math.hypot(cx - x0, cy - y0) + Math.hypot(x1 - cx, y1 - cy);
-      out.push({ flow, x0, y0, cx, cy, x1, y1, length: (chord + poly) / 2 });
+      out.push({
+        flow,
+        tx: p.x,
+        ty: p.y,
+        x0,
+        y0,
+        cx,
+        cy,
+        x1,
+        y1,
+        length: (chord + poly) / 2,
+      });
     }
     return out;
   }
@@ -302,6 +316,36 @@ export class FlowOverlay {
     const curves = this.curves();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    /*
+     * 0) HAQIQIY JOY — pin yonma-yon qozonlar tufayli ekranda surilgan
+     * bo'lsa, kotyolning aniq nuqtasida kichik nuqta va undan pinga ingichka
+     * bog'lovchi. Usiz surilgan qozon boshqa joyda turgandek ko'rinardi.
+     */
+    if (district) {
+      ctx.setLineDash([2, 2]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = dark ? 'rgba(220,230,245,0.55)' : 'rgba(30,45,70,0.5)';
+      ctx.beginPath();
+      const dots: Curve[] = [];
+      for (const c of curves) {
+        if (Math.hypot(c.x0 - c.tx, c.y0 - c.ty) < 2) continue;
+        ctx.moveTo(c.tx, c.ty);
+        ctx.lineTo(c.x0, c.y0);
+        dots.push(c);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const c of dots) {
+        ctx.beginPath();
+        ctx.arc(c.tx, c.ty, 2.6, 0, Math.PI * 2);
+        ctx.fillStyle = c.flow.color;
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = dark ? 'rgba(6,11,19,0.95)' : '#ffffff';
+        ctx.stroke();
+      }
+    }
 
     // 1) KABELLAR — rang bo'yicha guruhlab, bitta buyruq bilan.
     const groups = new Map<string, Curve[]>();

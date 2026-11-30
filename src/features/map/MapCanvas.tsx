@@ -914,6 +914,13 @@ export default function MapCanvas({
       hidePopup();
     };
     const onClick = (event: MapMouseEvent): void => {
+      /* ⚠️⚠️ Marker (qozon pini, tuman belgisi) ustidagi bosish XARITAGA
+         O'TMAYDI. MapLibre bosishni konteynerdagi `mousedown`/`mouseup`dan
+         yig'adi va markerning `stopPropagation` i uni to'xtatmaydi — natijada
+         qozonni bosganda ostidagi QO'SHNI tuman tanlanib qolardi. */
+      const target = (event.originalEvent as MouseEvent | undefined)
+        ?.target as Element | null | undefined;
+      if (target?.closest?.('.maplibregl-marker')) return;
       const boiler = queryBoiler(event);
       if (boiler) {
         const point = latest.current.pointsById.get(
@@ -1021,24 +1028,23 @@ export default function MapCanvas({
   const layoutPins = useCallback(() => {
     const map = mapRef.current;
     if (!map || pins.current.size === 0) return;
-    /* Qozon — TIK turgan, ensiz siluet: yonma-yon siljish eniga, yuqori/
-       pastga siljish bo'yiga qarab (kvadrat plitka emas). */
+    /*
+     * ⚠️⚠️ SILJISH FAQAT MAHALLIY — ko'pi bilan BIR qozon eni. Ilgari pinlar
+     * 3 baravar uzoqqa (≈ 120 px) surilardi va qozon QO'SHNI tuman hududida
+     * turib qolardi: tanlangan tuman kotyoli «boshqa tumanda» ko'rinardi.
+     * Endi joy topilmasa, pin O'Z joyida qoladi (ustma-ust bo'lsa ham);
+     * surilgan pinning haqiqiy nuqtasi esa kichik nuqta + bog'lovchi chiziq
+     * bilan ko'rsatiladi (`FlowOverlay`).
+     */
     const { height: mh, body: mw } = pinMetrics(compact);
-    const rx = mw + 10;
-    const ry = mh * 0.62;
+    const rx = mw + 4;
+    const ry = mh * 0.42;
     const candidates: Array<[number, number]> = [
       [0, 0],
       [rx, 0],
       [-rx, 0],
-      [2 * rx, 0],
-      [-2 * rx, 0],
-      [rx, -ry],
-      [-rx, -ry],
-      [rx, ry],
-      [-rx, ry],
-      [0, -ry * 1.7],
-      [0, ry * 1.5],
-      [3 * rx, 0],
+      [rx * 0.7, -ry],
+      [-rx * 0.7, -ry],
     ];
     const items = [...pins.current.entries()]
       .map(([id, entry]) => ({
@@ -1055,16 +1061,8 @@ export default function MapCanvas({
           a.point.id.localeCompare(b.point.id),
       );
     const heads: Array<[number, number, number, number]> = [];
-    /* ⚠️ Markaz belgisi — BAND joy: unga yaqin pin uning ustiga tushib,
-       tuman sonini va halqasini yopib qo'yardi. Pin undan chetga suriladi. */
-    const hubProps = latest.current.selectedId
-      ? latest.current.districtsById.get(latest.current.selectedId)
-      : undefined;
-    if (hubProps && Number.isFinite(hubProps.centerLat)) {
-      const c = map.project([hubProps.centerLng, hubProps.centerLat]);
-      const r = districtBadgeSize(hubProps.total, compact) / 2 + 4;
-      heads.push([c.x - r, c.y - r, c.x + r, c.y + r]);
-    }
+    /* ⚠️ Markaz belgisi to'siq EMAS: qozonni haqiqiy joyidan uzoqlashtirish
+       uni noto'g'ri joyda ko'rsatardi. Ustma-ust tushsa — qozon ustda. */
     const placed: Array<{ entry: MarkerEntry; x: number; top: number }> = [];
     const overlaps = (
       a: [number, number, number, number],
