@@ -3,7 +3,7 @@ import type { BoilerStatus, DashboardSummary } from '@/shared/api/types';
 import { BOILER_STATUS, STATUS_ORDER } from '@/shared/constants/status';
 import { thermalHex } from '@/shared/constants/thermal';
 import { AnimatedNumber } from '@/shared/ui/AnimatedNumber';
-import { BoilerIllustration } from '@/shared/ui/BoilerIcon';
+import { Boiler3D } from '@/shared/ui/BoilerIcon';
 import { StatusRing } from '@/shared/ui/StatusRing';
 import { cn } from '@/shared/utils/cn';
 import {
@@ -50,8 +50,8 @@ export function FleetOverview({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
         {/* Jami */}
         <div className="flex shrink-0 items-center gap-3 lg:w-[210px]">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[linear-gradient(180deg,#ffffff,#eef3f8)] shadow-[var(--shadow-card)] ring-1 ring-[var(--border-subtle)] ring-inset">
-            <BoilerIllustration size={34} />
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[radial-gradient(120%_120%_at_30%_20%,#24364f,#0d1622)] shadow-[var(--shadow-card)] ring-1 ring-white/10 ring-inset">
+            <Boiler3D size={40} />
           </span>
           <div className="min-w-0">
             <p className="label-eyebrow !text-[10px]">Qozonxonalar</p>

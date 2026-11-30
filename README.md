@@ -156,11 +156,12 @@ Kod: `src/features/map/` — `MapCanvas.tsx` (komponent), `engine/style.ts`
   Yengil canvas: xarita kadri bilan sinxron, ko'rinmasa to'xtaydi.
 - **Boshqa animatsiyalar:** «ishlamayapti» kotyolda sonar, holati shu
   daqiqada o'zgargan kotyolda bir martalik to'lqin, kamera parvozi (CSS).
-- **Kotyol belgisi** — `shared/ui/BoilerIcon.tsx`. Manba: Energy Icons
-  (`boiler-48-bold`, Sam Passmore, MIT — issiqlik-energetika uchun maxsus
-  to'plam). Menyuda — bir rangli siluet; xarita pini va KPI da — o'sha siluet
-  asosidagi rangli chizma (displey, olov kamerasi, qizil — issiq, ko'k —
-  qaytish quvuri). Pin — oq plitka, holat — ramka rangida.
+- **Kotyol belgisi** — `shared/ui/BoilerIcon.tsx`. Xarita pini, KPI va
+  kotyollar sahifasida — **haqiqiy 3D model render'i** (`design/boiler-3d/scene.html`,
+  three.js, PBR): oq emal gaz qozoni, LCD panel, yonib turgan olov oynasi,
+  mo'ri, qizil/ko'k quvurlar → `src/assets/map/boiler-3d.webp` (160 px, ≈5 KB).
+  Menyuda — bir rangli siluet (Energy Icons `boiler-48-bold`, MIT). Pin —
+  to'q ko'k plitka, holat — ramka rangida.
 
 ⚠️ **Atributsiya olib tashlanmaydi** (ODbL): MapLibre uni TileJSON'dan
 oladi va burchakda ko'rsatadi; tor ekranda «i» tugmasi ortida.

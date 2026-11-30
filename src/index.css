@@ -1121,7 +1121,10 @@
      holat esa RAMKA va uchida. Plitka holat rangiga bo'yalsa, qizil
      «ishlamayapti» fonida to'q sariq alanga yo'qolib ketardi. */
   border-radius: 30%;
-  background: linear-gradient(180deg, #ffffff 0%, #e9eff6 100%);
+  /* To'q ko'k plitka — 3D qozonning oq emal korpusi unda yaqqol ajraladi
+     (oq plitkada oq qozon «erib» ketardi). */
+  background: radial-gradient(120% 120% at 30% 18%, #2a3d58 0%, #101a28 70%);
+  overflow: hidden;
   box-shadow:
     0 0 0 2.5px var(--st),
     0 0 0 5px color-mix(in srgb, var(--st) 26%, transparent),
@@ -1131,14 +1134,16 @@
   transition: transform 0.28s var(--ease-out-expo);
 }
 .dark .iss-pin__head {
-  background: linear-gradient(180deg, #eef3f9 0%, #d8e1ec 100%);
   box-shadow:
     0 0 0 2.5px var(--st),
     0 0 0 5px color-mix(in srgb, var(--st) 32%, transparent),
     0 10px 22px -8px rgb(0 0 0 / 0.7);
 }
-.iss-pin__head svg {
-  filter: drop-shadow(0 1px 1px rgb(8 20 40 / 0.18));
+.iss-pin__head img {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.45));
 }
 /* ⚠️ Ko'tarilish O'RAMA hover'iga bog'liq, boshning o'ziga EMAS: bosh
    yuqoriga siljiganda kursor uning pastki chetidan «chiqib», bosh qaytib
@@ -1196,7 +1201,7 @@
 .iss-pin[data-status='offline'] .iss-pin__temp {
   color: var(--ink-faint);
 }
-.iss-pin[data-status='offline'] .iss-pin__head svg {
+.iss-pin[data-status='offline'] .iss-pin__head img {
   /* Aloqa yo'q — chizma «so'ngan»: olov ko'rinmaydi, ma'lumot yo'q. */
   filter: grayscale(0.9);
   opacity: 0.75;
