@@ -62,6 +62,7 @@ import {
   districtBadgeSize,
   districtCardHtml,
   fillPin,
+  pinMetrics,
   updateDistrictBadge,
   updatePinTemperature,
   neighbourElement,
@@ -1020,22 +1021,24 @@ export default function MapCanvas({
   const layoutPins = useCallback(() => {
     const map = mapRef.current;
     if (!map || pins.current.size === 0) return;
-    const head = compact ? 32 : 40;
-    const r = head + 7;
-    const d = r * 0.74;
+    /* Qozon — TIK turgan, ensiz siluet: yonma-yon siljish eniga, yuqori/
+       pastga siljish bo'yiga qarab (kvadrat plitka emas). */
+    const { height: mh, body: mw } = pinMetrics(compact);
+    const rx = mw + 10;
+    const ry = mh * 0.62;
     const candidates: Array<[number, number]> = [
       [0, 0],
-      [r, 0],
-      [-r, 0],
-      [0, -r],
-      [d, -d],
-      [-d, -d],
-      [d, d],
-      [-d, d],
-      [0, r],
-      [2 * r, 0],
-      [-2 * r, 0],
-      [0, -2 * r],
+      [rx, 0],
+      [-rx, 0],
+      [2 * rx, 0],
+      [-2 * rx, 0],
+      [rx, -ry],
+      [-rx, -ry],
+      [rx, ry],
+      [-rx, ry],
+      [0, -ry * 1.7],
+      [0, ry * 1.5],
+      [3 * rx, 0],
     ];
     const items = [...pins.current.entries()]
       .map(([id, entry]) => ({
@@ -1072,12 +1075,12 @@ export default function MapCanvas({
       let chosen = candidates[0];
       for (const c of candidates) {
         const x = p.x + c[0];
-        const top = p.y + c[1] - (head + 9);
+        const top = p.y + c[1] - (mh + 6);
         const rect: [number, number, number, number] = [
-          x - head / 2 - 2,
+          x - mw / 2 - 3,
           top - 2,
-          x + head / 2 + 2,
-          top + head + 2,
+          x + mw / 2 + 3,
+          top + mh + 6,
         ];
         if (!heads.some((h) => overlaps(rect, h))) {
           chosen = c;
@@ -1085,8 +1088,8 @@ export default function MapCanvas({
         }
       }
       const x = p.x + chosen[0];
-      const top = p.y + chosen[1] - (head + 9);
-      heads.push([x - head / 2, top, x + head / 2, top + head]);
+      const top = p.y + chosen[1] - (mh + 6);
+      heads.push([x - mw / 2, top, x + mw / 2, top + mh + 6]);
       placed.push({ entry, x, top });
       const prev = entry.offset ?? [0, 0];
       if (prev[0] !== chosen[0] || prev[1] !== chosen[1]) {
@@ -1097,10 +1100,10 @@ export default function MapCanvas({
     const chips: Array<[number, number, number, number]> = [];
     for (const { entry, x, top } of placed) {
       const chip: [number, number, number, number] = [
-        x + head / 2 + 4,
-        top + 4,
-        x + head / 2 + 52,
-        top + 22,
+        x + mw / 2 + 3,
+        top + mh * 0.22,
+        x + mw / 2 + 51,
+        top + mh * 0.22 + 18,
       ];
       const free =
         !heads.some((h) => overlaps(chip, h)) &&
@@ -1182,8 +1185,10 @@ export default function MapCanvas({
             () => districtCardHtml(current),
             aroundOffset(0, 0, {
               up: districtBadgeSize(current.total, compactRef.current) / 2 + 6,
-              down: districtBadgeSize(current.total, compactRef.current) / 2 + 26,
-              side: districtBadgeSize(current.total, compactRef.current) / 2 + 8,
+              down:
+                districtBadgeSize(current.total, compactRef.current) / 2 + 26,
+              side:
+                districtBadgeSize(current.total, compactRef.current) / 2 + 8,
             }),
           );
         });
@@ -1272,9 +1277,9 @@ export default function MapCanvas({
             [current.lng, current.lat],
             () => boilerCardHtml(current),
             aroundOffset(shift[0], shift[1], {
-              up: (compactRef.current ? 32 : 40) + 18,
+              up: pinMetrics(compactRef.current).height + 14,
               down: 10,
-              side: (compactRef.current ? 32 : 40) / 2 + 12,
+              side: pinMetrics(compactRef.current).body / 2 + 14,
             }),
           );
         };
@@ -1384,7 +1389,11 @@ export default function MapCanvas({
     } else if (!district) {
       for (const feature of geojson.features) {
         const props = feature.properties;
-        if (!Number.isFinite(props.centerLat) || !Number.isFinite(props.centerLng)) continue;
+        if (
+          !Number.isFinite(props.centerLat) ||
+          !Number.isFinite(props.centerLng)
+        )
+          continue;
         hubs.push({
           id: props.districtId,
           lng: props.centerLng,
@@ -1419,7 +1428,19 @@ export default function MapCanvas({
          issiqlik ustunlarini kesib o'tib, «sim to'ri» bo'lib ko'rinardi. */
       enabled: !threeD,
     });
-  }, [ready, points, geojson, view, selectedId, selectedFeature, mode, dark, reducedMotion, threeD, compact]);
+  }, [
+    ready,
+    points,
+    geojson,
+    view,
+    selectedId,
+    selectedFeature,
+    mode,
+    dark,
+    reducedMotion,
+    threeD,
+    compact,
+  ]);
 
   /*
    * Tuman ko'rinishida markaz — kabellar yig'iladigan TUGUN. ⚠️ Viloyat
@@ -1434,7 +1455,8 @@ export default function MapCanvas({
     hubMarker.current = null;
     if (!ready || !map || view !== 'district' || !selectedFeature) return;
     const props = selectedFeature.properties;
-    if (!Number.isFinite(props.centerLat) || !Number.isFinite(props.centerLng)) return;
+    if (!Number.isFinite(props.centerLat) || !Number.isFinite(props.centerLng))
+      return;
     const size = districtBadgeSize(props.total, compact);
     const el = districtBadgeElement();
     updateDistrictBadge(el, props, size);

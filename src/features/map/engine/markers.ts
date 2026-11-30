@@ -4,7 +4,7 @@ import {
   ROOM_CONDITION,
   STATUS_ORDER,
 } from '@/shared/constants/status';
-import { boiler3dImg } from '@/shared/ui/BoilerIcon';
+import { BOILER_3D_ASPECT, boiler3dImg } from '@/shared/ui/BoilerIcon';
 import { boilerName } from '@/shared/utils/boiler';
 import { formatRelativeUz } from '@/shared/utils/date';
 import { formatNumber, formatTemperature } from '@/shared/utils/format';
@@ -221,13 +221,15 @@ export function fillPin(
   const meta = BOILER_STATUS[point.status];
   const cold = Boolean(point.rooms && point.rooms.cold > 0);
   const alarm = point.status === 'inactive';
-  const head = compact ? 32 : 40;
-  const glyph = compact ? 30 : 38;
+  /* Qozon BO'YI va yer ellipsi ENI — `pinMetrics` bilan AYNI (joylashuv,
+     ko'rsatma siljishi va kabel boshi shu o'lchamlarga tayanadi). */
+  const { height, width } = pinMetrics(compact);
   el.dataset.status = point.status;
   el.classList.toggle('is-cold', cold);
   el.classList.toggle('is-alarm', alarm);
   el.style.setProperty('--st', meta.hex);
-  el.style.setProperty('--head', `${head}px`);
+  el.style.setProperty('--h', `${height}px`);
+  el.style.setProperty('--w', `${width}px`);
   el.style.setProperty(
     '--delay',
     `${(-stablePhase(point.id) * 2.6).toFixed(2)}s`,
@@ -235,14 +237,32 @@ export function fillPin(
 
   const temp = pinTemperatureText(point);
 
-  el.innerHTML = `${alarm ? '<span class="iss-pin__sonar" aria-hidden="true"></span><span class="iss-pin__sonar is-late" aria-hidden="true"></span>' : ''}
-    <button type="button" class="iss-pin__head" aria-label="${esc(pinAriaLabel(point))}">${boiler3dImg(glyph)}${
+  el.innerHTML = `<span class="iss-pin__halo" aria-hidden="true"></span>${
+    alarm
+      ? '<span class="iss-pin__sonar" aria-hidden="true"></span><span class="iss-pin__sonar is-late" aria-hidden="true"></span>'
+      : ''
+  }
+    <button type="button" class="iss-pin__head" aria-label="${esc(pinAriaLabel(point))}">${boiler3dImg(height)}${
       cold
         ? `<span class="iss-pin__cold" title="Sovuq xona bor">${SNOWFLAKE}</span>`
         : ''
     }</button>
-    <span class="iss-pin__tip" aria-hidden="true"></span>
     <span class="iss-pin__temp" aria-hidden="true">${esc(temp)}</span>`;
+}
+
+/**
+ * PIN O'LCHAMLARI — yagona joy: qozon bo'yi (`height`), siluet eni (`body`)
+ * va yer ellipsi eni (`width`). Joylashuv (yelpig'ich), ko'rsatma siljishi va
+ * chizish shu qiymatlardan foydalanadi — ikki joyda yozilsa, ajralib ketardi.
+ */
+export function pinMetrics(compact: boolean): {
+  height: number;
+  body: number;
+  width: number;
+} {
+  const height = compact ? 44 : 56;
+  const body = Math.round(height * BOILER_3D_ASPECT);
+  return { height, body, width: Math.round(body * 1.35) };
 }
 
 /* ───────────────────────── Puls va to'lqin ───────────────────────── */

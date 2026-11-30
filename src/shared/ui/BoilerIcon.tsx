@@ -41,24 +41,31 @@ import boiler3dUrl from '@/assets/map/boiler-3d.webp';
  * (qaytish) quvurlar va kranlar. Sahna o'zimizniki — litsenziya cheklovi yo'q.
  *
  * ⚠️ Qayta render: sahnani headless Chrome'da `?size=1024&yaw=0.55` bilan
- * ochib, shaffof fon bilan skrinshot oling, kvadratga kesib 160 px WebP'ga
- * kichraytiring (≈ 5 KB). 160 px — 40 px pinni 2x ekranda ham tiniq beradi.
+ * ochib, shaffof fon bilan skrinshot oling, qozon chegarasiga (2% chekka bilan)
+ * kesib, bo'yi 192 px WebP'ga kichraytiring (≈ 6 KB, nisbat 0.526).
+ * 192 px — 56 px bo'yli pinni 3x ekranda ham tiniq beradi.
  */
 export const BOILER_3D_URL: string = boiler3dUrl;
 
-/** 3D qozon — HTML satri (xarita pini React'siz chiziladi). */
-export function boiler3dImg(size: number): string {
-  return `<img class="iss-boiler-3d" src="${BOILER_3D_URL}" width="${size}" height="${size}" style="width:${size}px;height:${size}px" alt="" draggable="false" decoding="async" />`;
+/** Render nisbati (eni / bo'yi) — rasm qozon siluetiga kesilgan, vertikal. */
+export const BOILER_3D_ASPECT = 0.526;
+
+/** 3D qozon — HTML satri (xarita pini React'siz chiziladi). `height` — bo'yi, px. */
+export function boiler3dImg(height: number): string {
+  const width = Math.round(height * BOILER_3D_ASPECT);
+  return `<img class="iss-boiler-3d" src="${BOILER_3D_URL}" width="${width}" height="${height}" style="width:${width}px;height:${height}px" alt="" draggable="false" decoding="async" />`;
 }
 
 /** 3D qozon — React (KPI, kotyollar sahifasi). */
 export function Boiler3D({ size = 32, className }: { size?: number; className?: string }) {
+  /* `size` — BO'YI: rasm vertikal (qozon siluetiga kesilgan). */
+  const width = Math.round(size * BOILER_3D_ASPECT);
   return (
     <img
       src={BOILER_3D_URL}
-      width={size}
+      width={width}
       height={size}
-      style={{ width: size, height: size }}
+      style={{ width, height: size }}
       alt=""
       aria-hidden="true"
       draggable={false}

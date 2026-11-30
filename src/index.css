@@ -1089,61 +1089,61 @@
   transform: none;
 }
 
-/* ───────── Kotyol pini (tuman ko'rinishi) ───────── */
+/* ───────── Kotyol pini (tuman ko'rinishi) — RAMKASIZ 3D qozon ─────────
+   Qozonning o'zi xaritada TIK turadi (3D render, shaffof fon), holat —
+   ostidagi YER ELLIPSIDA: nurli dog' + halqa. Ramka/plitka yo'q: obyekt
+   «belgi ichidagi rasm» emas, joyida turgan qozon bo'lib ko'rinadi.
+   --h — qozon bo'yi, --w — yer ellipsi eni (`pinMetrics`). */
 .iss-pin {
   position: relative;
   display: block;
-  width: var(--head);
-  height: calc(var(--head) + 9px);
+  width: var(--w);
+  height: calc(var(--h) + 6px);
 }
-.iss-pin::after {
-  content: '';
+/* Yer: holat rangidagi nur + aniq halqa + markazda qoramtir kontakt soya. */
+.iss-pin__halo {
   position: absolute;
   left: 50%;
-  bottom: -3px;
-  width: 16px;
-  height: 6px;
-  margin-left: -8px;
+  bottom: 0;
+  width: var(--w);
+  height: calc(var(--w) * 0.36);
+  margin-left: calc(var(--w) * -0.5);
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(8 20 40 / 0.38), transparent);
+  background:
+    radial-gradient(closest-side, rgb(4 10 20 / 0.55), transparent 62%),
+    radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--st) 62%, transparent),
+      color-mix(in srgb, var(--st) 18%, transparent) 72%,
+      transparent
+    );
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--st) 88%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--st) 38%, transparent);
   pointer-events: none;
 }
 .iss-pin__head {
   position: absolute;
-  top: 0;
-  left: 0;
+  left: 50%;
+  bottom: calc(var(--w) * 0.1);
   z-index: 1;
-  display: grid;
-  width: var(--head);
-  height: var(--head);
-  place-items: center;
-  /* ⚠️ Oq plitka + RANGLI kotyol chizmasi: alanga har doim issiq rangda,
-     holat esa RAMKA va uchida. Plitka holat rangiga bo'yalsa, qizil
-     «ishlamayapti» fonida to'q sariq alanga yo'qolib ketardi. */
-  border-radius: 30%;
-  /* To'q ko'k plitka — 3D qozonning oq emal korpusi unda yaqqol ajraladi
-     (oq plitkada oq qozon «erib» ketardi). */
-  background: radial-gradient(120% 120% at 30% 18%, #2a3d58 0%, #101a28 70%);
-  overflow: hidden;
-  box-shadow:
-    0 0 0 2.5px var(--st),
-    0 0 0 5px color-mix(in srgb, var(--st) 26%, transparent),
-    0 10px 20px -8px rgb(8 20 40 / 0.55);
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
+  transform: translateX(-50%);
   transform-origin: 50% 100%;
   transition: transform 0.28s var(--ease-out-expo);
-}
-.dark .iss-pin__head {
-  box-shadow:
-    0 0 0 2.5px var(--st),
-    0 0 0 5px color-mix(in srgb, var(--st) 32%, transparent),
-    0 10px 22px -8px rgb(0 0 0 / 0.7);
 }
 .iss-pin__head img {
   display: block;
   pointer-events: none;
   user-select: none;
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.45));
+  /* Qozon xaritaga SOYA tashlaydi va to'q fonda ingichka yorug' kontur
+     bilan ajraladi — «yopishtirilgan rasm» emas, hajmli obyekt. */
+  filter: drop-shadow(0 0 0.8px rgb(255 255 255 / 0.55))
+    drop-shadow(0 5px 5px rgb(2 8 18 / 0.55));
 }
 /* ⚠️ Ko'tarilish O'RAMA hover'iga bog'liq, boshning o'ziga EMAS: bosh
    yuqoriga siljiganda kursor uning pastki chetidan «chiqib», bosh qaytib
@@ -1151,31 +1151,23 @@
 .iss-pin:hover .iss-pin__head,
 .iss-pin.is-hover .iss-pin__head,
 .iss-pin__head:focus-visible {
-  transform: translateY(-3px) scale(1.12);
+  transform: translateX(-50%) translateY(-4px) scale(1.07);
+}
+.iss-pin:hover .iss-pin__halo,
+.iss-pin.is-hover .iss-pin__halo {
+  box-shadow:
+    0 0 0 2px var(--st),
+    0 0 20px 4px color-mix(in srgb, var(--st) 50%, transparent);
 }
 .iss-pin__head:focus-visible {
   outline: 2px solid var(--color-brand-400);
-  outline-offset: 3px;
-}
-.iss-pin__tip {
-  position: absolute;
-  top: calc(var(--head) - 6px);
-  left: 50%;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
-  border-radius: 0 0 3px 0;
-  background: var(--st);
-  box-shadow: 2px 2px 0 0 #fff;
-  transform: rotate(45deg);
-}
-.dark .iss-pin__tip {
-  box-shadow: 2px 2px 0 0 #0b1626;
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 .iss-pin__temp {
   position: absolute;
-  top: 5px;
-  left: calc(var(--head) + 5px);
+  top: calc(var(--h) * 0.22);
+  left: calc(50% + var(--h) * 0.29);
   padding: 1px 6px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -1188,8 +1180,6 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
-}
-.iss-pin__temp {
   transition: opacity 0.2s ease;
 }
 .iss-pin.no-temp .iss-pin__temp {
@@ -1201,15 +1191,16 @@
 .iss-pin[data-status='offline'] .iss-pin__temp {
   color: var(--ink-faint);
 }
+/* Aloqa yo'q — qozon «so'ngan»: rangsiz, olov ko'rinmaydi. */
 .iss-pin[data-status='offline'] .iss-pin__head img {
-  /* Aloqa yo'q — chizma «so'ngan»: olov ko'rinmaydi, ma'lumot yo'q. */
-  filter: grayscale(0.9);
-  opacity: 0.75;
+  filter: grayscale(0.9) brightness(0.88)
+    drop-shadow(0 0 0.8px rgb(255 255 255 / 0.4))
+    drop-shadow(0 5px 5px rgb(2 8 18 / 0.5));
 }
 .iss-pin__cold {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: -4px;
+  right: -9px;
   display: grid;
   width: 16px;
   height: 16px;
@@ -1219,13 +1210,14 @@
   color: #fff;
   box-shadow: 0 0 0 2px var(--surface);
 }
+/* «Ishlamayapti» — yer ellipsidan tarqaladigan to'lqin. */
 .iss-pin__sonar {
   position: absolute;
-  top: calc(var(--head) / 2);
-  left: calc(var(--head) / 2);
-  width: calc(var(--head) * 1.15);
-  height: calc(var(--head) * 1.15);
-  margin: calc(var(--head) * -0.575) 0 0 calc(var(--head) * -0.575);
+  left: 50%;
+  bottom: 0;
+  width: var(--w);
+  height: calc(var(--w) * 0.36);
+  margin-left: calc(var(--w) * -0.5);
   border: 2px solid var(--st);
   border-radius: 50%;
   opacity: 0;
