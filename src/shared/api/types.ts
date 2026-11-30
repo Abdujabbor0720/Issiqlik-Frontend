@@ -1197,3 +1197,43 @@ export interface NotificationRealtimeEvent {
   at: string;
 }
 
+
+// ════════════════════════ KOTYOLGA KIM JAVOB BERADI ════════════════════════
+
+/** Tuman mas'uli (`operator` hisobi) — kotyol kartasida. */
+export interface AccountabilityDistrictResponsible {
+  id: string;
+  fullName: string;
+  login: string;
+  position: string | null;
+  /** `responsibles.contacts` ruxsatisiz — niqoblangan. */
+  phone: string | null;
+  email: string | null;
+  lastLoginAt: string | null;
+}
+
+/**
+ * `GET /boilers/:id/accountability` — tuman mas'uli, obyekt javobgari,
+ * xizmat ko'rsatuvchi (DXSH) firma, muassasa va boshqarma bitta javobda.
+ */
+export interface BoilerAccountability {
+  district: { id: string; name: string } | null;
+  districtResponsibles: AccountabilityDistrictResponsible[];
+  objectResponsibles: IncidentResponsible[];
+  firm: {
+    id: string;
+    name: string;
+    directorName: string | null;
+    phone: string | null;
+    tin: string | null;
+  } | null;
+  organization: {
+    id: string;
+    name: string;
+    objectType: string | null;
+    mahalla: string | null;
+    phone: string | null;
+  } | null;
+  agency: { id: string; name: string; phone: string | null } | null;
+  contactsMasked: boolean;
+}

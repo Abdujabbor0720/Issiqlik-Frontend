@@ -48,6 +48,7 @@ import {
 } from '@/shared/utils/date';
 import { formatNumber, formatTemperature, orDash } from '@/shared/utils/format';
 import { RoomsPanel } from '@/features/rooms/RoomsPanel';
+import { AccountabilityPanel } from './components/AccountabilityPanel';
 import { boilerName } from '@/shared/utils/boiler';
 
 type Range = '24h' | '7d' | '30d';
@@ -325,6 +326,11 @@ export function BoilerDetailPage() {
         </div>
       </Card>
 
+      {/* ───── Kim javob beradi ─────
+          ⚠️ Holatdan KEYIN, grafikdan OLDIN: kotyol ishlamayotganini
+          ko'rgan operatorning keyingi savoli — «kimga qo'ng'iroq qilaman». */}
+      <AccountabilityPanel boiler={boiler} />
+
       {/* ───── Grafik ───── */}
       <Card>
         <CardHeader
@@ -396,10 +402,10 @@ export function BoilerDetailPage() {
                    */
                   domain={[0, 'dataMax + 10']}
                   tickFormatter={(value: number) =>
-                  /* ⚠️ `dataMax + 10` kasr bo'ladi (56.98999…) va to'liq yozilsa,
+                    /* ⚠️ `dataMax + 10` kasr bo'ladi (56.98999…) va to'liq yozilsa,
                      tor o'qda faqat oxiri («999°») ko'rinib qolardi. */
-                  `${Number(value.toFixed(1)).toString().replace('.', ',')}°`
-                }
+                    `${Number(value.toFixed(1)).toString().replace('.', ',')}°`
+                  }
                 />
                 <Tooltip
                   cursor={{
@@ -574,7 +580,7 @@ export function BoilerDetailPage() {
               }
             />
             <Row
-              label="Mas‘ul shaxs"
+              label="Pasportdagi mas‘ul"
               value={boiler.responsibleName}
               icon={User}
             />

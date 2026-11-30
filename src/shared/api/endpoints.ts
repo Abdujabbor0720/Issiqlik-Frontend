@@ -31,6 +31,7 @@ export const API = {
   boilers: {
     list: '/boilers',
     one: (id: string) => `/boilers/${id}`,
+    accountability: (id: string) => `/boilers/${id}/accountability`,
     archive: (id: string) => `/boilers/${id}/archive`,
     restore: (id: string) => `/boilers/${id}/restore`,
     export: '/boilers/export',
@@ -202,6 +203,10 @@ export const qk = {
     ['brands', districtId, objectTypeIds] as const,
   boilers: (params: unknown) => ['boilers', params] as const,
   boiler: (id: string) => ['boiler', id] as const,
+  /* ⚠️ `boiler` prefiksi ostida: kotyol tahrirlanganda (firma, muassasa
+     almashdi) `invalidateQueries(qk.boiler(id))` buni ham yangilaydi. */
+  boilerAccountability: (id: string) =>
+    ['boiler', id, 'accountability'] as const,
   boilerSeries: (id: string, range: string) =>
     ['boilerSeries', id, range] as const,
   devices: (params: unknown) => ['devices', params] as const,
