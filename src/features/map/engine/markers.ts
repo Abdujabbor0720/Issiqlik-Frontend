@@ -260,7 +260,7 @@ export function pinMetrics(compact: boolean): {
   body: number;
   width: number;
 } {
-  const height = compact ? 44 : 56;
+  const height = compact ? 46 : 60;
   const body = Math.round(height * BOILER_3D_ASPECT);
   return { height, body, width: Math.round(body * 1.35) };
 }

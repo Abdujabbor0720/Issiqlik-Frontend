@@ -2,7 +2,21 @@
 <html>
 <head>
 <meta charset="utf-8" />
+<title>Gaz qozoni — 3D</title>
 <style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+<!--
+  DEVORGA OSILADIGAN GAZ QOZONI — xarita pini uchun 3D model (three.js 0.170).
+
+  ⚠️ Bu sahna — manba. Xaritadagi `src/assets/map/boiler-3d.webp` va qayta
+  ishlatiladigan `boiler.glb` shu fayldan olinadi; rasmni qo'lda tahrirlamang.
+
+  Parametrlar: ?size=2048 (kanvas tomoni, px), ?yaw=0.55 (kamera burchagi, rad).
+  Render tugagach `window.__ready = true`; `window.__exportGlb()` — GLB (base64).
+
+  ⚠️ Fon SHAFFOF bo'lishi shart (pin ostidagi halqani ilova o'zi chizadi), shuning
+  uchun post-processing (UnrealBloom va h.k.) ishlatilmaydi — u alfa kanalni
+  buzadi. Olov "nuri" emissiv materiallar va additiv glow bilan beriladi.
+-->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -15,120 +29,810 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
 const params = new URLSearchParams(location.search);
 const SIZE = Number(params.get('size') || 1024);
 const YAW = Number(params.get('yaw') || 0.55);
 
+/* ------------------------------------------------------------------ */
+/* Renderer va sahna                                                   */
+/* ------------------------------------------------------------------ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
 renderer.setSize(SIZE, SIZE);
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
+// RoomEnvironment — studiya "softbokslari": emal va xromdagi aks shu yerdan keladi.
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+// ⚠️ Muhit kuchsizroq, asosiy chiroq kuchliroq: aks holda tekis "xona" yorug'ligi
+// soyani yuvib yuboradi (quvurlar korpus ostida bo'lsa ham to'liq yorug' qolardi).
+scene.environmentIntensity = 0.55;
+// Muhitni ~206° burish: xrom gardishda qorong'i/yorug' polosalar, yon qobiqda
+// gradiyent paydo bo'ladi. 0° da xrom tekis kulrang, korpus esa "yassi" ko'rinardi.
+scene.environmentRotation.y = 3.6;
 
-const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
-const dist = 6.0;
-camera.position.set(Math.sin(YAW) * dist, 1.15, Math.cos(YAW) * dist);
-camera.lookAt(0, 0.12, 0);
+/* ------------------------------------------------------------------ */
+/* Yordamchilar                                                        */
+/* ------------------------------------------------------------------ */
+const TAU = Math.PI * 2;
 
-const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.5, 4, 3.5); scene.add(key);
-const fill = new THREE.DirectionalLight(0xdfe9ff, 0.7); fill.position.set(-3, 1.5, 2); scene.add(fill);
-const rim = new THREE.DirectionalLight(0xffffff, 1.2); rim.position.set(-1.5, 2.5, -3.5); scene.add(rim);
+/** Yumaloq to'rtburchak konturi (Shape yoki teshik uchun Path). */
+function roundedRect(w, h, r, cx = 0, cy = 0, path = new THREE.Shape()) {
+  const x = cx - w / 2, y = cy - h / 2;
+  path.moveTo(x + r, y);
+  path.lineTo(x + w - r, y); path.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+  path.lineTo(x + w, y + h - r); path.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+  path.lineTo(x + r, y + h); path.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+  path.lineTo(x, y + r); path.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
+  return path;
+}
+
+function circlePath(r, cx = 0, cy = 0) {
+  const p = new THREE.Path();
+  p.absarc(cx, cy, r, 0, TAU, true);
+  return p;
+}
+
+/**
+ * Faskali (bevel) ekstruziya + SILLIQ normallar.
+ * ⚠️ ExtrudeGeometry indekssiz: har uchburchak o'z normaliga ega bo'lib, faska
+ * "zinapoya" bo'lib ko'rinadi. Uchlarni birlashtirib normalni qayta hisoblaymiz —
+ * faska profili yon devor va qopqoqqa urinma bo'lgani uchun burchak buzilmaydi.
+ * ⚠️ Faska konturni `bevel` qadar KENGAYTIRADI (teshikni esa toraytiradi):
+ * ko'rinadigan o'lcham = shape + 2·bevel.
+ */
+function smoothExtrude(shape, { depth, bevel, segs = 6, curve = 16 }) {
+  let g = new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel,
+    bevelSegments: segs, curveSegments: curve,
+  });
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g, 1e-5);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Lathe profili uchun burchaklari yumaloqlangan siniq chiziq.
+ * Profil (r, y) tekisligida SOAT MILIGA TESKARI yurishi kerak
+ * (pastdan tashqi devor bo'ylab yuqoriga, keyin ichkariga) — aks holda normallar
+ * ichga qaraydi va metall "teskari" yoritiladi.
+ */
+function filleted(pts, rad, seg = 6) {
+  const out = [];
+  for (let i = 0; i < pts.length; i += 1) {
+    const p = new THREE.Vector2(pts[i][0], pts[i][1]);
+    const rr = Array.isArray(rad) ? rad[i] : rad;
+    if (i === 0 || i === pts.length - 1 || !rr) { out.push(p); continue; }
+    const a = new THREE.Vector2(pts[i - 1][0], pts[i - 1][1]);
+    const b = new THREE.Vector2(pts[i + 1][0], pts[i + 1][1]);
+    const da = a.clone().sub(p), db = b.clone().sub(p);
+    const la = da.length(), lb = db.length();
+    da.normalize(); db.normalize();
+    const ang = Math.acos(THREE.MathUtils.clamp(da.dot(db), -1, 1));
+    const t = Math.min(rr / Math.tan(ang / 2), la * 0.5, lb * 0.5);
+    const p1 = p.clone().addScaledVector(da, t), p2 = p.clone().addScaledVector(db, t);
+    for (let s = 0; s <= seg; s += 1) {
+      const u = s / seg;
+      out.push(new THREE.Vector2(
+        (1 - u) * (1 - u) * p1.x + 2 * u * (1 - u) * p.x + u * u * p2.x,
+        (1 - u) * (1 - u) * p1.y + 2 * u * (1 - u) * p.y + u * u * p2.y,
+      ));
+    }
+  }
+  return out;
+}
+
+function lathe(pts, rad, segments = 64) {
+  return new THREE.LatheGeometry(filleted(pts, rad), segments);
+}
+
+/** Olti qirrali gayka: qirralar tekis yoritilishi uchun indekssiz + tekis normal. */
+function hexNut(r, h) {
+  const g = new THREE.CylinderGeometry(r, r, h, 6, 1).toNonIndexed();
+  g.computeVertexNormals();
+  return g;
+}
+
+function canvasTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
 
 const boiler = new THREE.Group();
+boiler.name = 'GasBoiler';
 scene.add(boiler);
 
-const enamel = new THREE.MeshPhysicalMaterial({ color: 0xf3f5f8, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.18 });
-const sideEnamel = new THREE.MeshPhysicalMaterial({ color: 0xe6eaef, roughness: 0.4, clearcoat: 0.5 });
-const glass = new THREE.MeshPhysicalMaterial({ color: 0x0e1622, roughness: 0.08, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.04 });
-const chrome = new THREE.MeshStandardMaterial({ color: 0xd9dee5, metalness: 1, roughness: 0.18 });
-const steel = new THREE.MeshStandardMaterial({ color: 0xaeb7c2, metalness: 1, roughness: 0.32 });
-const copper = new THREE.MeshStandardMaterial({ color: 0xc8743c, metalness: 1, roughness: 0.3 });
-const red = new THREE.MeshPhysicalMaterial({ color: 0xd8382c, roughness: 0.35, clearcoat: 0.6 });
-const blue = new THREE.MeshPhysicalMaterial({ color: 0x2a73d8, roughness: 0.35, clearcoat: 0.6 });
-const black = new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.6 });
-
-const W = 1.0, H = 1.42, D = 0.56;
-boiler.add(new THREE.Mesh(new RoundedBoxGeometry(W, H, D, 6, 0.085), enamel));
-
-const panel = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.27, 0.03, 4, 0.012), glass);
-panel.position.set(0, 0.47, D / 2 + 0.004); boiler.add(panel);
-const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.085), new THREE.MeshBasicMaterial({ color: 0x46ec98 }));
-lcd.position.set(-0.13, 0.48, D / 2 + 0.021); boiler.add(lcd);
-for (let i = 0; i < 3; i += 1) {
-  const seg = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.042), new THREE.MeshBasicMaterial({ color: 0x0f5c37 }));
-  seg.position.set(-0.22 + i * 0.07, 0.48, D / 2 + 0.022); boiler.add(seg);
-}
-const led = new THREE.Mesh(new THREE.CircleGeometry(0.018, 24), new THREE.MeshBasicMaterial({ color: 0xffb627 }));
-led.position.set(0.12, 0.48, D / 2 + 0.021); boiler.add(led);
-for (let i = 0; i < 2; i += 1) {
-  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 32), chrome);
-  knob.rotation.x = Math.PI / 2; knob.position.set(0.21 + i * 0.1, 0.48, D / 2 + 0.03); boiler.add(knob);
-}
-const trim = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.012, 0.012), chrome);
-trim.position.set(0, 0.315, D / 2 + 0.006); boiler.add(trim);
-
-const winY = -0.06;
-const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.028, 24, 64), chrome);
-bezel.position.set(0, winY, D / 2 + 0.012); boiler.add(bezel);
-const chamber = new THREE.Mesh(new THREE.CircleGeometry(0.2, 64), black);
-chamber.position.set(0, winY, D / 2 + 0.004); boiler.add(chamber);
-
-const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 256;
-const g = glowCanvas.getContext('2d');
-const grad = g.createRadialGradient(128, 150, 4, 128, 140, 128);
-grad.addColorStop(0, 'rgba(255,190,80,1)'); grad.addColorStop(0.35, 'rgba(255,110,30,0.75)'); grad.addColorStop(1, 'rgba(120,20,0,0)');
-g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
-const glowTex = new THREE.CanvasTexture(glowCanvas); glowTex.colorSpace = THREE.SRGBColorSpace;
-const glow = new THREE.Mesh(new THREE.CircleGeometry(0.195, 64), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true }));
-glow.position.set(0, winY, D / 2 + 0.006); boiler.add(glow);
-
-function flameShape(scale) {
-  const s = new THREE.Shape();
-  s.moveTo(0, -0.12 * scale);
-  s.bezierCurveTo(0.1 * scale, -0.12 * scale, 0.125 * scale, -0.035 * scale, 0.085 * scale, 0.03 * scale);
-  s.bezierCurveTo(0.065 * scale, 0.07 * scale, 0.035 * scale, 0.1 * scale, 0.025 * scale, 0.165 * scale);
-  s.bezierCurveTo(-0.01 * scale, 0.11 * scale, -0.055 * scale, 0.085 * scale, -0.075 * scale, 0.045 * scale);
-  s.bezierCurveTo(-0.125 * scale, -0.025 * scale, -0.1 * scale, -0.12 * scale, 0, -0.12 * scale);
-  return new THREE.ShapeGeometry(s, 32);
-}
-const outer = new THREE.Mesh(flameShape(1), new THREE.MeshBasicMaterial({ color: 0xff6a1f }));
-outer.position.set(0, winY - 0.01, D / 2 + 0.008); boiler.add(outer);
-const inner = new THREE.Mesh(flameShape(0.58), new THREE.MeshBasicMaterial({ color: 0xffd45e }));
-inner.position.set(0.004, winY - 0.04, D / 2 + 0.009); boiler.add(inner);
-const core = new THREE.Mesh(flameShape(0.28), new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
-core.position.set(0.004, winY - 0.062, D / 2 + 0.01); boiler.add(core);
-const pane = new THREE.Mesh(new THREE.CircleGeometry(0.2, 64), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, roughness: 0.02, clearcoat: 1 }));
-pane.position.set(0, winY, D / 2 + 0.014); boiler.add(pane);
-const fireLight = new THREE.PointLight(0xff7a2a, 1.6, 1.2, 2); fireLight.position.set(0, winY, D / 2 + 0.25); boiler.add(fireLight);
-
-const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.36, 48), steel);
-flue.position.set(0, H / 2 + 0.17, -0.02); boiler.add(flue);
-const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 48), chrome);
-collar.position.set(0, H / 2 + 0.02, -0.02); boiler.add(collar);
-const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.035, 48), chrome);
-cap.position.set(0, H / 2 + 0.36, -0.02); boiler.add(cap);
-
-const pipeLen = 0.34;
-for (const p of [{ x: -0.3, mat: red }, { x: -0.1, mat: copper }, { x: 0.1, mat: copper }, { x: 0.3, mat: blue }]) {
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, pipeLen, 32), p.mat);
-  pipe.position.set(p.x, -H / 2 - pipeLen / 2 + 0.02, 0.05); boiler.add(pipe);
-  const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.07, 32), chrome);
-  valve.position.set(p.x, -H / 2 - 0.13, 0.05); boiler.add(valve);
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.022, 0.03), p.mat === copper ? steel : p.mat);
-  handle.position.set(p.x, -H / 2 - 0.13, 0.11); boiler.add(handle);
+function add(geo, mat, name, parent = boiler) {
+  const m = new THREE.Mesh(geo, mat);
+  m.name = name;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
 }
 
-boiler.position.y = 0.05;
+/* ------------------------------------------------------------------ */
+/* Materiallar (PBR)                                                   */
+/* ------------------------------------------------------------------ */
+// Oq emal: tayanch rang ozgina sovuq, ustida laklangan qatlam (clearcoat) —
+// "plastik" emas, pishirilgan emal yaltirashi shundan.
+const enamel = new THREE.MeshPhysicalMaterial({
+  name: 'enamel_white', color: 0xf2f4f7, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12,
+});
+// Korpus yon qobig'i — ochiq kulrang-kumush emal (oq old qopqoq bilan ikki tusli).
+// ⚠️ Hammasi oq bo'lsa, och xarita fonida qozon cheti fonga singib ketadi.
+const shell = new THREE.MeshPhysicalMaterial({
+  name: 'enamel_shell', color: 0xcbd1d8, roughness: 0.34, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.14,
+});
+const anthracite = new THREE.MeshPhysicalMaterial({
+  name: 'anthracite', color: 0x2b3038, roughness: 0.42, metalness: 0.15, clearcoat: 0.6, clearcoatRoughness: 0.25,
+});
+const gasketMat = new THREE.MeshStandardMaterial({ name: 'gasket', color: 0x15181c, roughness: 0.85 });
+const chrome = new THREE.MeshStandardMaterial({ name: 'chrome', color: 0xeef1f4, metalness: 1, roughness: 0.07 });
+const satinSteel = new THREE.MeshStandardMaterial({ name: 'satin_steel', color: 0xc9cfd6, metalness: 1, roughness: 0.28 });
+// Cho'tkalangan alyuminiy (mo'ri): chiziqli g'adir-budurlik xaritasi bilan.
+const brushedTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 1) {
+    const v = 112 + Math.floor(Math.random() * 34);
+    g.fillStyle = `rgba(${v},${v},${v},0.45)`;
+    g.fillRect(x, 0, 1, h);
+  }
+}, false);
+brushedTex.wrapS = brushedTex.wrapT = THREE.RepeatWrapping;
+brushedTex.repeat.set(3, 1);
+const aluminium = new THREE.MeshStandardMaterial({
+  name: 'brushed_aluminium', color: 0xb9c0c8, metalness: 1, roughness: 0.75, roughnessMap: brushedTex,
+});
+const copper = new THREE.MeshPhysicalMaterial({ name: 'copper', color: 0xd9824e, metalness: 1, roughness: 0.27, clearcoat: 0.3 });
+const brass = new THREE.MeshStandardMaterial({ name: 'brass', color: 0xd8b25e, metalness: 1, roughness: 0.25 });
+const darkGlass = new THREE.MeshPhysicalMaterial({
+  name: 'panel_glass', color: 0x0b0e13, roughness: 0.12, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03,
+});
+const rubber = new THREE.MeshStandardMaterial({ name: 'rubber', color: 0x23272d, roughness: 0.55 });
+const paint = (hex, name) => new THREE.MeshPhysicalMaterial({
+  name, color: hex, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.1,
+});
+const redPaint = paint(0xd62a1e, 'handle_red');
+const bluePaint = paint(0x1d63d8, 'handle_blue');
+const yellowPaint = paint(0xf2bf16, 'handle_yellow');
+
+/* ------------------------------------------------------------------ */
+/* O'lchamlar (1 birlik ≈ 0.47 m; korpus 400×580×190 mm ga yaqin)       */
+/* ------------------------------------------------------------------ */
+const W = 0.86, H = 1.24, DB = 0.40;     // korpus
+const ZBF = 0.15;                         // korpus old yuzasi
+const M = 0.03;                           // old qopqoq korpus chetidan ichkarida
+const CB = 0.016;                         // qopqoq faskasi
+const ZCF = ZBF + 0.036;                  // qopqoq old yuzasi
+// ⚠️ TARTIB: olov oynasi TEPADA, boshqaruv paneli PASTKI antrasit panelda
+// (Vitodens/Baxi kabi). Displey tepada, dumaloq oyna ostida bo'lsa, kichik
+// o'lchamda kir yuvish mashinasiga o'xshab qolardi.
+const SPLIT = -0.30;                      // oq qopqoq / pastki antrasit panel chegarasi
+const YW = 0.145;                         // olov oynasi markazi
+const RW = 0.21;                          // olov oynasi radiusi
+const FS = RW / 0.19;                     // alanga/gorelka masshtabi (0.19 radiusda chizilgan)
+const YP = -0.445;                        // boshqaruv paneli markazi
+const PW = 0.66, PH = 0.19;               // panel shishasi
+
+/* ------------------------------------------------------------------ */
+/* Korpus                                                              */
+/* ------------------------------------------------------------------ */
+// ⚠️ Korpus RoundedBox EMAS, teshikli ekstruziya: olov kamerasi korpus ichiga
+// kirishi kerak, RoundedBox'ning old yuzasi esa kamerani yopib qo'yardi.
+{
+  const bev = 0.045;
+  const s = roundedRect(W - 2 * bev, H - 2 * bev, 0.018);
+  s.holes.push(circlePath(RW + 0.01 + bev, 0, YW));
+  const g = smoothExtrude(s, { depth: DB - 2 * bev, bevel: bev, segs: 8, curve: 20 });
+  g.translate(0, 0, ZBF - (DB - bev));
+  add(g, shell, 'casing');
+
+  // Yon panel shamollatish tirqishlari — faqat o'ng tomon kadrga tushadi.
+  const slotGeo = new RoundedBoxGeometry(0.006, 0.011, 0.17, 2, 0.003);
+  for (let i = 0; i < 6; i += 1) {
+    const sl = add(slotGeo, gasketMat, `vent_slot_${i}`);
+    sl.position.set(W / 2 - 0.001, 0.36 + i * 0.026, -0.06);
+  }
+}
+
+/* Old qopqoq: oq emal, panel va oyna uchun teshiklar, chetida qora zich tirqish. */
+{
+  const top = H / 2 - M, bottom = SPLIT + 0.007;
+  const hC = top - bottom, cy = (top + bottom) / 2;
+  const s = roundedRect(W - 2 * M - 2 * CB, hC - 2 * CB, 0.034, 0, cy);
+  s.holes.push(circlePath(RW + CB, 0, YW));
+  const g = smoothExtrude(s, { depth: 0.012, bevel: CB });
+  g.translate(0, 0, ZBF + 0.008);
+  add(g, enamel, 'front_cover');
+
+  // Pastki antrasit panel (Vitodens uslubi) — oq korpusga "texnika" vaznini beradi.
+  const fTop = SPLIT - 0.007, fBot = -H / 2 + M;
+  const fs = roundedRect(W - 2 * M - 2 * CB, fTop - fBot - 2 * CB, 0.02, 0, (fTop + fBot) / 2);
+  fs.holes.push(roundedRect(PW + 2 * CB, PH + 2 * CB, 0.03, 0, YP, new THREE.Path()));
+  const fg = smoothExtrude(fs, { depth: 0.012, bevel: CB });
+  fg.translate(0, 0, ZBF + 0.008);
+  add(fg, anthracite, 'lower_fascia');
+
+  // ⚠️ Zich tirqish (shadow gap): qopqoq bilan korpus orasidagi qora chiziq.
+  // Usiz qopqoq korpusga "yopishib", bitta yaxlit quti bo'lib ko'rinadi.
+  const gs = roundedRect(W - 2 * M + 0.008, H - 2 * M + 0.008, 0.054);
+  // ⚠️ Faqat ROMKA: yaxlit plastina olov kamerasini orqadan yopib qo'yardi.
+  gs.holes.push(roundedRect(W - 2 * M - 0.06, H - 2 * M - 0.06, 0.03, 0, 0, new THREE.Path()));
+  const gg = new THREE.ExtrudeGeometry(gs, { depth: 0.012, bevelEnabled: false, curveSegments: 16 });
+  gg.translate(0, 0, ZBF - 0.006);
+  const gm = add(gg, gasketMat, 'cover_gap');
+  gm.castShadow = false;
+}
+
+/* ------------------------------------------------------------------ */
+/* Boshqaruv paneli: qora shisha, LCD, tugmalar, ruchka, manometr       */
+/* ------------------------------------------------------------------ */
+const ZPF = ZCF - 0.006; // panel old yuzasi (qopqoqdan biroz chuqurroq)
+{
+  const pg = add(new RoundedBoxGeometry(PW - 0.002, PH - 0.002, 0.04, 4, 0.012), darkGlass, 'control_panel');
+  pg.position.set(0, YP, ZPF - 0.02);
+}
+
+/** Yetti segmentli raqam (LCD). */
+function sevenSeg(g, digit, x, y, w, h, t, on, off) {
+  const map = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+  const lit = map[digit] || '';
+  const sk = 0.12 * h; // kursiv qiyalik
+  const P = (px, py) => [x + px + sk * (1 - py / h), y + py];
+  const hseg = (py) => [P(t * 0.6, py), P(t, py - t / 2), P(w - t, py - t / 2), P(w - t * 0.6, py), P(w - t, py + t / 2), P(t, py + t / 2)];
+  const vseg = (px, py0, py1) => [P(px, py0 + t * 0.6), P(px + t / 2, py0 + t), P(px + t / 2, py1 - t), P(px, py1 - t * 0.6), P(px - t / 2, py1 - t), P(px - t / 2, py0 + t)];
+  const segs = {
+    a: hseg(t / 2), g: hseg(h / 2), d: hseg(h - t / 2),
+    f: vseg(t / 2, 0, h / 2), b: vseg(w - t / 2, 0, h / 2),
+    e: vseg(t / 2, h / 2, h), c: vseg(w - t / 2, h / 2, h),
+  };
+  for (const k of 'abcdefg') {
+    const poly = segs[k];
+    g.beginPath();
+    poly.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.fillStyle = lit.includes(k) ? on : off;
+    g.fill();
+  }
+}
+
+{
+  // LCD: yashil yorug'lik, "65 °C". Qo'shimcha belgilar (radiator, olov, shkala)
+  // kichik o'lchamda ko'rinmaydi, lekin yaqin planda haqiqiy displey taassurotini beradi.
+  const lcdTex = canvasTex(512, 256, (g, w, h) => {
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#0d3a2b'); bg.addColorStop(1, '#06231a');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    const ON = '#8dffc4', OFF = 'rgba(80,190,140,0.10)';
+    g.shadowColor = 'rgba(70,255,160,0.9)'; g.shadowBlur = 14;
+    sevenSeg(g, 6, 150, 46, 96, 164, 20, ON, OFF);
+    sevenSeg(g, 5, 266, 46, 96, 164, 20, ON, OFF);
+    g.fillStyle = ON;
+    g.lineWidth = 9; g.strokeStyle = ON;
+    g.beginPath(); g.arc(398, 66, 13, 0, TAU); g.stroke();
+    g.font = 'bold 62px "DejaVu Sans", sans-serif';
+    g.fillText('C', 418, 118);
+    // radiator belgisi
+    for (let i = 0; i < 4; i += 1) g.fillRect(40 + i * 18, 60, 11, 52);
+    g.fillRect(34, 104, 80, 7);
+    // olov belgisi
+    g.beginPath();
+    g.moveTo(74, 200); g.bezierCurveTo(40, 196, 40, 160, 66, 136);
+    g.bezierCurveTo(66, 156, 78, 160, 80, 150); g.bezierCurveTo(98, 170, 104, 196, 74, 200);
+    g.fill();
+    // quvvat shkalasi
+    for (let i = 0; i < 8; i += 1) {
+      g.fillStyle = i < 5 ? ON : OFF;
+      g.fillRect(150 + i * 36, 222, 28, 14);
+    }
+  });
+  const lcdMat = new THREE.MeshStandardMaterial({
+    name: 'lcd', color: 0x000000, emissive: 0xffffff, emissiveMap: lcdTex, emissiveIntensity: 1.25,
+    roughness: 0.12, metalness: 0,
+  });
+  const frame = add(new RoundedBoxGeometry(0.262, 0.142, 0.006, 2, 0.006), rubber, 'lcd_frame');
+  frame.position.set(-0.17, YP, ZPF + 0.001);
+  const lcd = add(new THREE.PlaneGeometry(0.244, 0.122), lcdMat, 'lcd');
+  lcd.position.set(-0.17, YP, ZPF + 0.0045);
+  lcd.castShadow = false;
+
+  // 2×2 tugma (rezina, xrom halqa, oq piktogramma) va quvvat chirog'i.
+  // ⚠️ Aylantiriladigan katta ruchka ATAYLAB yo'q: displey + ruchka + dumaloq
+  // oyna birga kir yuvish mashinasining "yuzi" bo'lib qolardi.
+  const btnGeo = lathe([[0, 0], [0.017, 0], [0.017, 0.008], [0.0, 0.008]], [0, 0, 0.003, 0], 40);
+  btnGeo.rotateX(Math.PI / 2);
+  const ringGeo = new THREE.TorusGeometry(0.0195, 0.0026, 12, 48);
+  const iconGeo = new THREE.CircleGeometry(0.011, 32);
+  const icons = ['minus', 'plus', 'power', 'menu'];
+  const iconMat = (kind) => new THREE.MeshBasicMaterial({
+    name: `icon_${kind}`, transparent: true, depthWrite: false,
+    map: canvasTex(64, 64, (g) => {
+      g.strokeStyle = '#e8eef4'; g.lineWidth = 6; g.lineCap = 'round';
+      g.beginPath();
+      if (kind !== 'power') { g.moveTo(18, 32); g.lineTo(46, 32); }
+      if (kind === 'plus') { g.moveTo(32, 18); g.lineTo(32, 46); }
+      if (kind === 'menu') { g.moveTo(18, 21); g.lineTo(46, 21); g.moveTo(18, 43); g.lineTo(46, 43); }
+      if (kind === 'power') { g.arc(32, 34, 13, -1.0, Math.PI + 1.0, false); g.moveTo(32, 14); g.lineTo(32, 32); }
+      g.stroke();
+    }),
+  });
+  [[0.025, 0.04], [0.085, 0.04], [0.025, -0.04], [0.085, -0.04]].forEach(([bx, dy], i) => {
+    const b = add(btnGeo, rubber, `button_${icons[i]}`);
+    b.position.set(bx, YP + dy, ZPF);
+    const r = add(ringGeo, chrome, `button_ring_${icons[i]}`);
+    r.position.set(bx, YP + dy, ZPF + 0.002);
+    const ic = add(iconGeo, iconMat(icons[i]), `button_icon_${icons[i]}`);
+    ic.position.set(bx, YP + dy, ZPF + 0.0083);
+    ic.castShadow = false;
+  });
+  const pwr = add(new THREE.SphereGeometry(0.0065, 16, 12),
+    new THREE.MeshBasicMaterial({ name: 'power_led', color: 0x5dff9c, toneMapped: false }), 'power_led');
+  pwr.position.set(0.13, YP - 0.062, ZPF + 0.002);
+  pwr.castShadow = false;
+
+  // Manometr: oq siferblat qora panelda kichik o'lchamda ham "nuqta" bo'lib ko'rinadi.
+  const GX = 0.228, GR = 0.058;
+  const dialTex = canvasTex(256, 256, (g, w) => {
+    const c = w / 2, R = w / 2 - 4;
+    g.fillStyle = '#f6f5ef'; g.beginPath(); g.arc(c, c, R, 0, TAU); g.fill();
+    const ang = (v) => (225 - v * 67.5) * Math.PI / 180;
+    const arc = (v0, v1, col) => {
+      g.strokeStyle = col; g.lineWidth = 12; g.beginPath();
+      g.arc(c, c, R - 22, -ang(v0), -ang(v1), false); g.stroke();
+    };
+    arc(1, 2.5, '#2fa84f'); arc(3, 4, '#d8352a');
+    g.strokeStyle = '#1b1f24';
+    for (let v = 0; v <= 4.001; v += 0.25) {
+      const a = ang(v), major = Math.abs(v - Math.round(v)) < 1e-3;
+      const r0 = R - (major ? 34 : 26), r1 = R - 12;
+      g.lineWidth = major ? 5 : 2.5;
+      g.beginPath(); g.moveTo(c + r0 * Math.cos(a), c - r0 * Math.sin(a));
+      g.lineTo(c + r1 * Math.cos(a), c - r1 * Math.sin(a)); g.stroke();
+    }
+    g.fillStyle = '#1b1f24'; g.font = 'bold 30px "DejaVu Sans", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let v = 0; v <= 4; v += 1) {
+      const a = ang(v), r = R - 58;
+      g.fillText(String(v), c + r * Math.cos(a), c - r * Math.sin(a));
+    }
+    g.font = 'bold 22px "DejaVu Sans", sans-serif'; g.fillText('bar', c, c + 62);
+    g.strokeStyle = '#9aa1a8'; g.lineWidth = 6; g.beginPath(); g.arc(c, c, R - 2, 0, TAU); g.stroke();
+  });
+  const dial = add(new THREE.CircleGeometry(GR, 64),
+    new THREE.MeshStandardMaterial({ name: 'gauge_dial', map: dialTex, roughness: 0.45 }), 'gauge_dial');
+  dial.position.set(GX, YP, ZPF + 0.004);
+  const gBezel = add(lathe([[GR + 0.014, -0.004], [GR + 0.014, 0.004], [GR + 0.006, 0.014], [GR - 0.002, 0.012], [GR - 0.002, 0.002]],
+    [0, 0.004, 0.005, 0.003, 0], 64), chrome, 'gauge_bezel');
+  gBezel.rotation.x = Math.PI / 2;
+  gBezel.position.set(GX, YP, ZPF + 0.002);
+  // Strelka: 1.5 bar (normal ish bosimi).
+  const needleShape = new THREE.Shape();
+  needleShape.moveTo(-0.012, -0.004); needleShape.lineTo(0.046, -0.0012);
+  needleShape.lineTo(0.05, 0); needleShape.lineTo(0.046, 0.0012); needleShape.lineTo(-0.012, 0.004);
+  needleShape.closePath();
+  const needle = add(new THREE.ExtrudeGeometry(needleShape, { depth: 0.002, bevelEnabled: false }),
+    new THREE.MeshStandardMaterial({ name: 'gauge_needle', color: 0xd3261b, roughness: 0.35 }), 'gauge_needle');
+  needle.position.set(GX, YP, ZPF + 0.007);
+  needle.rotation.z = (225 - 1.5 * 67.5) * Math.PI / 180;
+  const hub = add(new THREE.SphereGeometry(0.007, 20, 12), rubber, 'gauge_hub');
+  hub.position.set(GX, YP, ZPF + 0.009);
+  hub.scale.z = 0.6;
+  // Gumbazli shisha: faqat yaltirash beradi.
+  const domeGeo = new THREE.SphereGeometry(GR * 1.6, 48, 12, 0, TAU, 0, Math.asin(1 / 1.6));
+  domeGeo.rotateX(Math.PI / 2);
+  const dome = add(domeGeo, new THREE.MeshPhysicalMaterial({
+    name: 'gauge_glass', color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.18, clearcoat: 1, depthWrite: false,
+  }), 'gauge_glass');
+  dome.position.set(GX, YP, ZPF + 0.012 - GR * 1.6 * Math.cos(Math.asin(1 / 1.6)));
+  dome.castShadow = false;
+}
+
+/* ------------------------------------------------------------------ */
+/* Olov oynasi: xrom gardish, shisha, yonish kamerasi, alanga           */
+/* ------------------------------------------------------------------ */
+// ⚠️ Bu marker uchun ASOSIY "issiqlik" belgisi: 44 px da ham to'q sariq doira
+// bo'lib ko'rinishi kerak, shuning uchun oyna haqiqiy qozondagidan kattaroq.
+{
+  const ZBACK = 0.03; // kamera orqa devori
+  // Kamera ichki devori: o'tga chidamli qoramtir qoplama, ichki chiroq uni qizdiradi.
+  const linerGeo = new THREE.CylinderGeometry(RW + 0.002, RW + 0.002, ZCF - ZBACK, 64, 1, true);
+  linerGeo.rotateX(Math.PI / 2);
+  const liner = add(linerGeo, new THREE.MeshStandardMaterial({
+    name: 'chamber_liner', color: 0x2a1f1a, roughness: 0.9, side: THREE.DoubleSide,
+  }), 'chamber_liner');
+  liner.position.set(0, YW, (ZCF + ZBACK) / 2);
+  const backTex = canvasTex(256, 256, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h * 0.62, 6, w / 2, h * 0.55, w * 0.55);
+    gr.addColorStop(0, '#b8400e'); gr.addColorStop(0.3, '#5a1606'); gr.addColorStop(0.75, '#160502'); gr.addColorStop(1, '#070201');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const back = add(new THREE.CircleGeometry(RW + 0.003, 64), new THREE.MeshStandardMaterial({
+    name: 'chamber_back', color: 0x1a120e, roughness: 0.9, emissive: 0xffffff, emissiveMap: backTex, emissiveIntensity: 0.9,
+  }), 'chamber_back');
+  back.position.set(0, YW, ZBACK);
+
+  // Gorelka: po'lat quvur, ustida cho'g'dek qizargan olov tirqishi.
+  const burnerGeo = new THREE.CylinderGeometry(0.017 * FS, 0.017 * FS, 0.31 * FS, 40, 1, false);
+  burnerGeo.rotateZ(Math.PI / 2);
+  const burner = add(burnerGeo, new THREE.MeshStandardMaterial({
+    name: 'burner', color: 0x4a4744, metalness: 0.85, roughness: 0.38,
+  }), 'burner');
+  burner.position.set(0, YW - 0.113 * FS, 0.142);
+  const ports = add(new RoundedBoxGeometry(0.28 * FS, 0.006, 0.012, 1, 0.003),
+    new THREE.MeshBasicMaterial({ name: 'burner_ports', color: 0xff7a22, toneMapped: false }), 'burner_ports');
+  ports.position.set(0, YW - 0.097 * FS, 0.142);
+  ports.castShadow = false;
+
+  // Alanga qatlamlari: Fresnel'li additiv shader — markazi yorqin, cheti yumshoq
+  // tutun kabi so'nadi. Rang to'g'ridan-to'g'ri displey fazosida (tone mapping'siz),
+  // aks holda ACES to'q sariqni oqartirib yuboradi.
+  const flameVS = `
+    uniform float uH; varying vec3 vN; varying vec3 vV; varying float vT;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+      vT = clamp(position.y / uH, 0.0, 1.0);
+      gl_Position = projectionMatrix * mv;
+    }`;
+  const flameFS = `
+    uniform vec3 uColor; uniform float uPow; uniform float uBase; uniform float uTip;
+    varying vec3 vN; varying vec3 vV; varying float vT;
+    void main(){
+      float f = pow(abs(dot(normalize(vN), normalize(vV))), uPow);
+      // ⚠️ smoothstep(a, b) a >= b bo'lsa GLSL'da natija aniqlanmagan (SwiftShader 0 beradi).
+      float fade = (1.0 - smoothstep(uTip, 1.0, vT)) * smoothstep(0.0, uBase, vT);
+      gl_FragColor = vec4(uColor * f * fade, 1.0);
+    }`;
+  function flameMat(color, { pow = 1.5, base = 0.1, tip = 0.55, name }) {
+    const m = new THREE.ShaderMaterial({
+      name,
+      uniforms: { uColor: { value: new THREE.Color(...color) }, uPow: { value: pow }, uBase: { value: base }, uTip: { value: tip }, uH: { value: 1 } },
+      vertexShader: flameVS, fragmentShader: flameFS,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    });
+    // GLB uchun: ShaderMaterial glTF'ga o'tmaydi — o'rniga yoritilmaydigan rang.
+    m.userData.exportAs = new THREE.MeshBasicMaterial({
+      name, color: new THREE.Color(...color), transparent: true, opacity: 0.75, depthWrite: false,
+    });
+    return m;
+  }
+  function tongueGeo(h, rmax, bend, phase) {
+    const pts = [];
+    const N = 28, norm = 0.36;
+    for (let i = 0; i <= N; i += 1) {
+      const t = i / N;
+      pts.push(new THREE.Vector2(Math.max(1e-4, rmax * Math.sqrt(t) * Math.pow(1 - t, 1.15) / norm), t * h));
+    }
+    const g = new THREE.LatheGeometry(pts, 28);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i += 1) {
+      const y = pos.getY(i), t = y / h;
+      pos.setX(i, pos.getX(i) + bend * h * t * t + 0.012 * Math.sin(t * 7 + phase) * t);
+      pos.setZ(i, pos.getZ(i) * 0.75);
+    }
+    return g;
+  }
+  const tongues = [
+    { x: -0.112, h: 0.165, bend: -0.09, ph: 0.4 },
+    { x: -0.056, h: 0.22, bend: -0.04, ph: 2.1 },
+    { x: 0.0, h: 0.27, bend: 0.01, ph: 4.0 },
+    { x: 0.056, h: 0.215, bend: 0.05, ph: 1.2 },
+    { x: 0.112, h: 0.16, bend: 0.09, ph: 3.3 },
+  ];
+  const layers = [
+    { k: 1.0, r: 0.042, color: [1.0, 0.30, 0.04], pow: 0.8, base: 0.2, tip: 0.4, name: 'flame_outer' },
+    { k: 0.7, r: 0.028, color: [0.7, 0.45, 0.08], pow: 1.1, base: 0.16, tip: 0.45, name: 'flame_mid' },
+    { k: 0.4, r: 0.016, color: [0.4, 0.38, 0.26], pow: 1.6, base: 0.12, tip: 0.45, name: 'flame_core' },
+    { k: 0.2, r: 0.032, color: [0.12, 0.32, 1.0], pow: 0.8, base: 0.02, tip: 0.3, name: 'flame_blue' },
+  ];
+  const fy = YW - 0.1 * FS;
+  tongues.forEach((tg, i) => {
+    layers.forEach((L) => {
+      const h = tg.h * L.k * FS;
+      const mat = flameMat(L.color, L);
+      mat.uniforms.uH.value = h;
+      const m = add(tongueGeo(h, L.r * FS, tg.bend, tg.ph), mat, `${L.name}_${i}`);
+      m.castShadow = m.receiveShadow = false;
+      // ⚠️ Alanga shishaga yaqin: chuqurda tursa, 3/4 ko'rinishda paralaks uni oynaning
+      // bir chetiga surib, ikkinchi yarmini bo'm-bo'sh qoldirardi.
+      m.position.set(tg.x * FS * 1.08, fy - (L.name === 'flame_blue' ? 0.004 : 0), 0.145);
+      m.renderOrder = 2;
+    });
+  });
+
+  // Yumshoq yorug' tuman: oynani butunlay to'q sariq "cho'g'" bilan to'ldiradi.
+  const glowTex = canvasTex(256, 256, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h * 0.66, 4, w / 2, h * 0.58, w * 0.5);
+    gr.addColorStop(0, 'rgba(255,170,70,0.55)'); gr.addColorStop(0.4, 'rgba(255,90,20,0.25)'); gr.addColorStop(1, 'rgba(120,20,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const glow = add(new THREE.CircleGeometry(RW, 64), new THREE.MeshBasicMaterial({
+    name: 'chamber_glow', map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }), 'chamber_glow');
+  glow.position.set(0, YW, ZCF - 0.01);
+  glow.castShadow = glow.receiveShadow = false;
+  glow.renderOrder = 3;
+
+  // Ichki va tashqi olov yorug'ligi: kamera devorini qizdiradi, gardish va oq
+  // qopqoqqa iliq aks tushiradi — "issiq" taassurotining yarmi shu.
+  const inner = new THREE.PointLight(0xff7a30, 0.12, 0.5, 2);
+  inner.position.set(0, YW - 0.06, 0.12);
+  boiler.add(inner);
+  const spill = new THREE.PointLight(0xff8c40, 0.06, 1.0, 2);
+  spill.position.set(0, YW - 0.02, ZCF + 0.12);
+  boiler.add(spill);
+
+  // Xrom gardish (halqa) + qora rezina zichlagich.
+  const bezel = add(lathe([[RW + 0.05, -0.006], [RW + 0.05, 0.006], [RW + 0.034, 0.026], [RW + 0.012, 0.026], [RW - 0.002, 0.012], [RW - 0.002, -0.03]],
+    [0, 0.006, 0.012, 0.01, 0.006, 0], 96), chrome, 'window_bezel');
+  bezel.rotation.x = Math.PI / 2;
+  bezel.position.set(0, YW, ZCF);
+  const seal = add(new THREE.TorusGeometry(RW - 0.003, 0.0045, 12, 96), rubber, 'window_seal');
+  seal.position.set(0, YW, ZCF + 0.008);
+  // Burchakdagi 4 vint.
+  for (let i = 0; i < 4; i += 1) {
+    const a = Math.PI / 4 + i * Math.PI / 2;
+    const sc = add(new THREE.SphereGeometry(0.0075, 16, 8, 0, TAU, 0, Math.PI / 2), satinSteel, `bezel_screw_${i}`);
+    sc.rotation.x = Math.PI / 2;
+    sc.position.set(Math.cos(a) * (RW + 0.023), YW + Math.sin(a) * (RW + 0.023), ZCF + 0.026);
+  }
+
+  // Shisha: juda shaffof + diagonal aks chizig'i (studiya softboksi aksi).
+  const glass = add(new THREE.CircleGeometry(RW, 64), new THREE.MeshPhysicalMaterial({
+    name: 'window_glass', color: 0xdde8f0, roughness: 0.03, transparent: true, opacity: 0.1, clearcoat: 1, depthWrite: false,
+  }), 'window_glass');
+  glass.position.set(0, YW, ZCF + 0.009);
+  glass.castShadow = false;
+  glass.renderOrder = 4;
+  const streakTex = canvasTex(256, 256, (g, w, h) => {
+    g.translate(w / 2, h / 2); g.rotate(-0.75); g.translate(-w / 2, -h / 2);
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0.0, 'rgba(255,255,255,0)'); gr.addColorStop(0.30, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.36, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.44, 'rgba(255,255,255,0.0)');
+    gr.addColorStop(0.50, 'rgba(255,255,255,0.18)'); gr.addColorStop(0.54, 'rgba(255,255,255,0)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(-w, -h, w * 3, h * 3);
+  });
+  const streak = add(new THREE.CircleGeometry(RW, 64), new THREE.MeshBasicMaterial({
+    name: 'window_reflection', map: streakTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false,
+  }), 'window_reflection');
+  streak.position.set(0, YW, ZCF + 0.0095);
+  streak.castShadow = streak.receiveShadow = false;
+  streak.renderOrder = 5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mo'ri: oq adapter + cho'tkalangan koaksial quvur                     */
+/* ------------------------------------------------------------------ */
+{
+  const FX = 0, FZ = -0.05, Y0 = H / 2 - 0.003;
+  const collar = add(lathe([[0.15, 0], [0.15, 0.03], [0.126, 0.036], [0.126, 0.112], [0.108, 0.118], [0.104, 0.118]],
+    [0, 0.01, 0.006, 0.012, 0.004, 0], 96), enamel, 'flue_collar');
+  collar.position.set(FX, Y0, FZ);
+  // Gaz tahlili uchun o'lchash nuqtasi (qora qopqoqcha) — haqiqiy adapterda bor.
+  const port = add(new THREE.CylinderGeometry(0.013, 0.013, 0.024, 24), rubber, 'flue_test_port');
+  const portScrew = add(new THREE.CylinderGeometry(0.005, 0.005, 0.004, 6), satinSteel, 'flue_test_port_screw');
+  portScrew.position.set(FX + Math.sin(0.95) * 0.143, Y0 + 0.075, FZ + Math.cos(0.95) * 0.143);
+  portScrew.rotation.set(0, 0.95 - Math.PI / 2, Math.PI / 2);
+  port.position.set(FX + Math.sin(0.95) * 0.13, Y0 + 0.075, FZ + Math.cos(0.95) * 0.13);
+  port.rotation.set(0, 0.95 - Math.PI / 2, Math.PI / 2);
+
+  const FH = 0.235, PR = 0.104, PY = Y0 + 0.11;
+  add(new THREE.CylinderGeometry(PR, PR, FH, 96, 1, true), aluminium, 'flue_pipe').position.set(FX, PY + FH / 2, FZ);
+  // Qisqich hamda uning bolti.
+  const clamp = add(lathe([[PR, 0], [PR + 0.006, 0.002], [PR + 0.006, 0.028], [PR, 0.03]], [0, 0.002, 0.002, 0], 96), satinSteel, 'flue_clamp');
+  clamp.position.set(FX, PY + 0.07, FZ);
+  const lug = add(new RoundedBoxGeometry(0.02, 0.026, 0.026, 2, 0.004), satinSteel, 'flue_clamp_lug');
+  lug.position.set(FX + Math.sin(1.25) * (PR + 0.016), PY + 0.085, FZ + Math.cos(1.25) * (PR + 0.016));
+  lug.rotation.y = 1.25;
+  // Uchi: o'ralgan gardish, ichida ikkinchi (koaksial) quvur — "koaksial mo'ri" belgisi.
+  const top = PY + FH;
+  add(new THREE.TorusGeometry(PR - 0.002, 0.007, 16, 96), satinSteel, 'flue_lip').rotation.x = Math.PI / 2;
+  boiler.getObjectByName('flue_lip').position.set(FX, top, FZ);
+  const innerWall = add(new THREE.CylinderGeometry(PR - 0.006, PR - 0.006, 0.05, 96, 1, true),
+    new THREE.MeshStandardMaterial({ name: 'flue_inside', color: 0x6b7178, metalness: 0.8, roughness: 0.5, side: THREE.DoubleSide }), 'flue_inner_wall');
+  innerWall.position.set(FX, top - 0.025, FZ);
+  const annulus = add(new THREE.RingGeometry(0.066, PR - 0.005, 64), gasketMat, 'flue_annulus');
+  annulus.rotation.x = -Math.PI / 2;
+  annulus.position.set(FX, top - 0.045, FZ);
+  // Ichki (tutun) quvuri tashqisidan chiqib turadi — tepadan qaraganda ikki halqa.
+  const innerMat = new THREE.MeshStandardMaterial({ name: 'flue_inner_metal', color: 0x9da5ae, metalness: 1, roughness: 0.35, side: THREE.DoubleSide });
+  const innerPipe = add(new THREE.CylinderGeometry(0.064, 0.064, 0.085, 64, 1, true), innerMat, 'flue_inner_pipe');
+  innerPipe.position.set(FX, top - 0.0025, FZ);
+  add(new THREE.TorusGeometry(0.064, 0.0045, 12, 64), satinSteel, 'flue_inner_lip').rotation.x = Math.PI / 2;
+  boiler.getObjectByName('flue_inner_lip').position.set(FX, top + 0.04, FZ);
+  const hole = add(new THREE.CircleGeometry(0.062, 48), gasketMat, 'flue_core');
+  hole.rotation.x = -Math.PI / 2;
+  hole.position.set(FX, top - 0.03, FZ);
+}
+
+/* ------------------------------------------------------------------ */
+/* Pastki ulanishlar: mis quvurlar, rangli dastakli sharli kranlar      */
+/* ------------------------------------------------------------------ */
+// Chapdan o'ngga: issiq oqim (QIZIL), issiq suv (mis), gaz (SARIQ), sovuq suv (mis),
+// qaytish (KO'K). ⚠️ Rang kodi — markerning "isitish" ma'nosini beradigan ikkinchi
+// belgi: 44 px da dastakning o'zi 2–3 piksel, shuning uchun oqim/qaytish quvuri
+// rangli issiqlik izolyatsiyasida, gaz quvuri esa sariqqa bo'yalgan (MDH standarti).
+{
+  const Y0 = -H / 2 + 0.012, PZ = 0.03, PR = 0.027;
+  const wingShape = (() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0.012);
+    s.bezierCurveTo(0.022, 0.013, 0.04, 0.028, 0.058, 0.028);
+    s.bezierCurveTo(0.079, 0.028, 0.079, -0.028, 0.058, -0.028);
+    s.bezierCurveTo(0.04, -0.028, 0.022, -0.013, 0, -0.012);
+    s.bezierCurveTo(-0.022, -0.013, -0.04, -0.028, -0.058, -0.028);
+    s.bezierCurveTo(-0.079, -0.028, -0.079, 0.028, -0.058, 0.028);
+    s.bezierCurveTo(-0.04, 0.028, -0.022, 0.013, 0, 0.012);
+    return s;
+  })();
+  const wingGeo = smoothExtrude(wingShape, { depth: 0.006, bevel: 0.005, segs: 4, curve: 12 });
+  const leverGeo = smoothExtrude(roundedRect(0.028, 0.12, 0.013, 0, -0.045), { depth: 0.005, bevel: 0.004, segs: 3, curve: 8 });
+  const valveGeo = lathe([[0.034, 0], [0.036, 0.012], [0.053, 0.03], [0.053, 0.078], [0.036, 0.096], [0.034, 0.108]], [0, 0.006, 0.012, 0.012, 0.006, 0], 48);
+  const endCapGeo = lathe([[0.0, -0.02], [0.029, -0.016], [0.033, 0.0], [0.033, 0.004]], [0, 0.01, 0.004, 0], 40);
+  const sleeveGeo = lathe([[0.03, 0], [0.043, 0.004], [0.043, 0.106], [0.03, 0.11]], [0, 0.008, 0.008, 0], 48);
+  const nutGeo = hexNut(0.043, 0.032);
+  const foam = (hex, name) => new THREE.MeshStandardMaterial({ name, color: hex, roughness: 0.55 });
+  const gasPaint = paint(0xf0c020, 'gas_pipe_paint');
+
+  const pipes = [
+    { x: -0.30, handle: redPaint, kind: 'wing', sleeve: foam(0xc41d12, 'insulation_red'), body: chrome, name: 'heating_flow' },
+    { x: -0.15, name: 'dhw_out' },
+    { x: 0.0, handle: yellowPaint, kind: 'lever', pipe: gasPaint, body: brass, name: 'gas' },
+    { x: 0.15, name: 'cold_in' },
+    { x: 0.30, handle: bluePaint, kind: 'wing', sleeve: foam(0x1a56c4, 'insulation_blue'), body: chrome, name: 'heating_return' },
+  ];
+  const L = 0.355; // quvur uzunligi (korpus tagidan)
+  for (const p of pipes) {
+    const g = new THREE.Group(); g.name = `pipe_${p.name}`; boiler.add(g);
+    g.position.set(p.x, Y0, PZ);
+    const pipe = add(new THREE.CylinderGeometry(PR, PR, L - 0.03, 40), p.pipe || copper, `${p.name}_pipe`, g);
+    pipe.position.y = -(L - 0.03) / 2;
+    // Korpusdan chiqish nippeli + gayka.
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 32), chrome, `${p.name}_nipple`, g).position.y = -0.005;
+    add(nutGeo, brass, `${p.name}_nut_top`, g).position.y = -0.04;
+    if (p.handle) {
+      const v = add(valveGeo, p.body, `${p.name}_valve`, g);
+      v.position.y = -0.165;
+      add(nutGeo, brass, `${p.name}_nut_mid`, g).position.y = -0.18;
+      const stem = add(new THREE.CylinderGeometry(0.009, 0.009, 0.03, 16), satinSteel, `${p.name}_stem`, g);
+      stem.rotation.x = Math.PI / 2;
+      stem.position.set(0, -0.111, 0.062);
+      if (p.kind === 'wing') {
+        const w = add(wingGeo, p.handle, `${p.name}_handle`, g);
+        w.position.set(0, -0.111, 0.074);
+      } else {
+        // Gaz krani: richag quvur bo'ylab pastga — "ochiq" holat.
+        const lv = add(leverGeo, p.handle, `${p.name}_handle`, g);
+        lv.position.set(0, -0.111, 0.074);
+      }
+      const nutCap = add(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 6), satinSteel, `${p.name}_handle_screw`, g);
+      nutCap.rotation.x = Math.PI / 2;
+      nutCap.position.set(0, -0.111, 0.092);
+      if (p.sleeve) add(sleeveGeo, p.sleeve, `${p.name}_insulation`, g).position.y = -0.31;
+    } else {
+      // Ventilsiz quvur: o'rtada birlashtiruvchi mufta.
+      add(nutGeo, brass, `${p.name}_union`, g).position.y = -0.17;
+    }
+    // ⚠️ Uchlari ochiq silindr bo'lib qolmasin: gayka + gumbazli tiqin.
+    add(nutGeo, brass, `${p.name}_nut_end`, g).position.y = -L + 0.03;
+    add(endCapGeo, brass, `${p.name}_end_cap`, g).position.y = -L + 0.012;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Yorug'lik va kamera                                                 */
+/* ------------------------------------------------------------------ */
+// Asosiy yorug'lik chap-oldi-yuqoridan: old yuz yorqin, ko'rinadigan o'ng yon
+// biroz qoramtir — kichik o'lchamda hajm aynan shu farqdan o'qiladi.
+// SpotLight (penumbra=1, masofaviy so'nishsiz): yuqoridan pastga yumshoq gradiyent —
+// tekis DirectionalLight'da oq old yuz "rasm"dek bir xil bo'lib qolardi.
+const key = new THREE.SpotLight(0xfff4e8, 3.8, 0, 0.4, 1, 0);
+key.position.set(-2.4, 4.2, 3.6);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.near = 3; key.shadow.camera.far = 10;
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.02;
+scene.add(key);
+// Nishon korpusning yuqori qismida: pastga tomon yorug'lik ~20% so'nadi.
+// ⚠️ target sahnaga qo'shilmasa uning matritsasi yangilanmaydi va chiroq (0,0,0) ga qaraydi.
+key.target.position.set(0, 0.3, 0);
+scene.add(key.target);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.55);
+fill.position.set(3.6, 1.0, 2.2);
+scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 1.1);
+rim.position.set(1.2, 3.0, -3.6);
+scene.add(rim);
+
+const camera = new THREE.PerspectiveCamera(22, 1, 0.1, 50);
+const PITCH = 0.28; // ≈16° yuqoridan: qopqoq usti va koaksial mo'ri og'zi ko'rinadi
+const DIST = 7.0;
+boiler.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(boiler, true);
+const center = box.getCenter(new THREE.Vector3());
+camera.position.set(
+  center.x + Math.sin(YAW) * Math.cos(PITCH) * DIST,
+  center.y + Math.sin(PITCH) * DIST,
+  center.z + Math.cos(YAW) * Math.cos(PITCH) * DIST,
+);
+camera.lookAt(center);
+camera.updateMatrixWorld();
+{
+  // Kadrga moslash: obyekt cheti kadrning 95% igacha — keyin alfa bo'yicha kesiladi.
+  let ext = 0;
+  const v = new THREE.Vector3();
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+    v.set(x, y, z).project(camera);
+    ext = Math.max(ext, Math.abs(v.x), Math.abs(v.y));
+  }
+  camera.zoom = 0.95 / ext;
+  camera.updateProjectionMatrix();
+}
 renderer.render(scene, camera);
 window.__ready = true;
+
+/* ------------------------------------------------------------------ */
+/* GLB eksport va statistika                                           */
+/* ------------------------------------------------------------------ */
+window.__stats = () => {
+  let tris = 0, meshes = 0;
+  boiler.traverse((o) => {
+    if (!o.isMesh) return;
+    meshes += 1;
+    const g = o.geometry;
+    tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  });
+  return { meshes, tris: Math.round(tris) };
+};
+window.__exportGlb = async () => {
+  const swaps = [];
+  boiler.traverse((o) => {
+    if (o.isMesh && o.material.userData.exportAs) { swaps.push([o, o.material]); o.material = o.material.userData.exportAs; }
+  });
+  // Teksturasiz geometriyadan UV olib tashlanadi (GLB ~25% yengil). ⚠️ Geometriya
+  // bir nechta mesh'da umumiy bo'lishi mumkin — faqat HAMMASI teksturasiz bo'lsa.
+  const textured = new Map();
+  boiler.traverse((o) => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    const hasMap = !!(m.map || m.emissiveMap || m.roughnessMap || m.normalMap);
+    textured.set(o.geometry, (textured.get(o.geometry) || false) || hasMap);
+  });
+  const uvBackup = [];
+  textured.forEach((has, g) => {
+    if (!has && g.attributes.uv) { uvBackup.push([g, g.attributes.uv]); g.deleteAttribute('uv'); }
+  });
+  try {
+    const buf = await new GLTFExporter().parseAsync(boiler, { binary: true, onlyVisible: true });
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  } finally {
+    swaps.forEach(([o, m]) => { o.material = m; });
+    uvBackup.forEach(([g, uv]) => g.setAttribute('uv', uv));
+  }
+};
 </script>
 </body>
 </html>

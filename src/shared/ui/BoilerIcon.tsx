@@ -35,20 +35,29 @@ import boiler3dUrl from '@/assets/map/boiler-3d.webp';
  * 3D RENDER — xarita pini, KPI va kotyollar sahifasi uchun ASOSIY belgi.
  *
  * Bu rasm emas, haqiqiy 3D model: `design/boiler-3d/scene.html` (three.js,
- * PBR materiallar, studiya yorug'ligi) — zamonaviy gaz qozoni: oq emal
- * korpus, yashil LCD displeyli qora shisha panel, xrom halqali olov oynasida
- * yonib turgan alanga, metall mo'ri, qizil (issiq) / mis (gaz, suv) / ko'k
- * (qaytish) quvurlar va kranlar. Sahna o'zimizniki — litsenziya cheklovi yo'q.
+ * PBR materiallar, studiya yorug'ligi, ~100 ming uchburchak) va undan
+ * eksport qilingan `design/boiler-3d/boiler.glb` (Blender va boshqa 3D
+ * dasturlarda ochiladi). Zamonaviy devoriy gaz qozoni: emal korpus va old
+ * qopqoq, koaksial mo'ri, xrom halqali katta oynada qatlamli alanga (ko'k
+ * asos, to'q sariq tana), pastki qora panelda «65°C» LCD, tugmalar va
+ * manometr; quvurlar — QIZIL (issiq oqim), SARIQ (gaz), KO'K (qaytish),
+ * mis fitinglar va rangli jo'mraklar. Sahna o'zimizniki — litsenziya
+ * cheklovi yo'q.
  *
- * ⚠️ Qayta render: sahnani headless Chrome'da `?size=1024&yaw=0.55` bilan
- * ochib, shaffof fon bilan skrinshot oling, qozon chegarasiga (2% chekka bilan)
- * kesib, bo'yi 192 px WebP'ga kichraytiring (≈ 6 KB, nisbat 0.526).
- * 192 px — 56 px bo'yli pinni 3x ekranda ham tiniq beradi.
+ * ⚠️ Displey va oyna JOYLASHUVI ataylab: displey + katta tugma tepada,
+ * dumaloq oyna pastda bo'lganda kichik o'lchamda kir yuvish mashinasiga
+ * o'xshab qolardi. Panel pastga, olovli oyna yuqoriga olingan.
+ *
+ * ⚠️ Qayta render: sahnani headless Chrome'da `?size=2048&yaw=0.55` bilan
+ * ochib, shaffof fon bilan skrinshot oling, qozon chegarasiga (2% chekka
+ * bilan) kesib, bo'yi 192 px WebP'ga kichraytiring (≈ 8 KB, nisbat 0.484 —
+ * o'zgarsa `BOILER_3D_ASPECT` ham yangilanadi). 192 px — 56 px bo'yli pinni
+ * 3x ekranda ham tiniq beradi.
  */
 export const BOILER_3D_URL: string = boiler3dUrl;
 
 /** Render nisbati (eni / bo'yi) — rasm qozon siluetiga kesilgan, vertikal. */
-export const BOILER_3D_ASPECT = 0.526;
+export const BOILER_3D_ASPECT = 0.484;
 
 /** 3D qozon — HTML satri (xarita pini React'siz chiziladi). `height` — bo'yi, px. */
 export function boiler3dImg(height: number): string {

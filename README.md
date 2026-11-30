@@ -157,9 +157,11 @@ Kod: `src/features/map/` — `MapCanvas.tsx` (komponent), `engine/style.ts`
 - **Boshqa animatsiyalar:** «ishlamayapti» kotyolda sonar, holati shu
   daqiqada o'zgargan kotyolda bir martalik to'lqin, kamera parvozi (CSS).
 - **Kotyol belgisi** — `shared/ui/BoilerIcon.tsx`. Xarita pini, KPI va
-  kotyollar sahifasida — **haqiqiy 3D model render'i** (`design/boiler-3d/scene.html`,
-  three.js, PBR): oq emal gaz qozoni, LCD panel, yonib turgan olov oynasi,
-  mo'ri, qizil/ko'k quvurlar → `src/assets/map/boiler-3d.webp` (160 px, ≈5 KB).
+  kotyollar sahifasida — **haqiqiy 3D model render'i**: `design/boiler-3d/scene.html`
+  (three.js, PBR, ~100 ming uchburchak) va `design/boiler-3d/boiler.glb` (Blender
+  va boshqa 3D dasturlarda ochiladi). Devoriy gaz qozoni: koaksial mo'ri, katta
+  oynada qatlamli alanga, «65°C» LCD, manometr, qizil/sariq/ko'k quvurlar va
+  jo'mraklar → `src/assets/map/boiler-3d.webp` (bo'yi 192 px, ≈8 KB).
   Menyuda — bir rangli siluet (Energy Icons `boiler-48-bold`, MIT). Pin —
   to'q ko'k plitka, holat — ramka rangida.
 
