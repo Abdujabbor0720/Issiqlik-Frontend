@@ -1966,10 +1966,7 @@ function MapLegend({
         {mode === 'status' ? (
           STATUS_ORDER.map((status) => (
             <LegendItem key={status}>
-              <span
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: BOILER_STATUS[status].hex }}
-              />
+              <StatusSwatch status={status} />
               {BOILER_STATUS[status].short}
             </LegendItem>
           ))
@@ -2001,10 +1998,7 @@ function MapLegend({
           <LegendGroup title="Kotyol holati">
             {STATUS_ORDER.map((status) => (
               <LegendItem key={status}>
-                <span
-                  className="size-2.5 shrink-0 rounded-full ring-2 ring-[var(--surface)]"
-                  style={{ backgroundColor: BOILER_STATUS[status].hex }}
-                />
+                <StatusSwatch status={status} />
                 {BOILER_STATUS[status].short}
               </LegendItem>
             ))}
@@ -2068,6 +2062,35 @@ function MapLegend({
         </LegendGroup>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Afsonadagi holat belgisi — xaritadagi nuqta bilan AYNI shakl: to'liq nuqta,
+ * «ishlamayapti» — nishon-halqali nuqta, «aloqa yo'q» — ichi bo'sh halqa.
+ */
+function StatusSwatch({ status }: { status: (typeof STATUS_ORDER)[number] }) {
+  const hex = BOILER_STATUS[status].hex;
+  if (status === 'offline') {
+    return (
+      <span
+        className="size-2.5 shrink-0 rounded-full"
+        style={{ boxShadow: `inset 0 0 0 1.4px ${hex}` }}
+      />
+    );
+  }
+  if (status === 'inactive') {
+    return (
+      <span
+        className="grid size-3.5 shrink-0 place-items-center rounded-full"
+        style={{ boxShadow: `inset 0 0 0 1px ${hex}` }}
+      >
+        <span className="size-1.5 rounded-full" style={{ background: hex }} />
+      </span>
+    );
+  }
+  return (
+    <span className="size-2 shrink-0 rounded-full" style={{ background: hex }} />
   );
 }
 

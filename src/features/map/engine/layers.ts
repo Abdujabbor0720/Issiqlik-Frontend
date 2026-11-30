@@ -49,6 +49,7 @@ export const LAYERS = {
   thermal: 'iss-thermal',
   columns: 'iss-columns',
   cold: 'iss-boiler-cold',
+  alarm: 'iss-boiler-alarm',
   dot: 'iss-boiler-dot',
 } as const;
 
@@ -297,63 +298,85 @@ export function dataLayers(s: LayerState): LayerSpecification[] {
       },
     },
     {
-      /* Sovuq xonasi bor bino — nuqta atrofida KO'K halqa (afsonada bor). */
+      /* Sovuq xonasi bor bino — nuqtadan uzoqroqda ingichka KO'K halqa
+         (afsonada bor). Nishon-halqadan kattaroq: ikkalasi bitta kotyolda
+         uchrashsa ham bir-birini yopmaydi. */
       id: LAYERS.cold,
       type: 'circle',
       source: SOURCES.boilers,
       filter: ['>', ['get', 'cold'], 0],
       layout: { visibility: visible(!district) },
       paint: {
-        'circle-radius': [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          7,
-          5.4,
-          9,
-          7,
-          11,
-          9,
-        ],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 7.4, 9, 9.2, 11, 11.6],
         'circle-color': 'rgba(0,0,0,0)',
         'circle-stroke-color': ROOM_CONDITION.cold.hex,
-        'circle-stroke-width': 1.6,
+        'circle-stroke-width': 1,
+        'circle-stroke-opacity': 0.85,
+        'circle-pitch-alignment': 'map',
+      },
+    },
+    {
+      /* ⚠️ «ISHLAMAYAPTI» — nuqta atrofida ingichka NISHON-halqa (qat'iy,
+         harakatsiz). Ilgari katta qizil to'lqin doiralari edi va ular
+         xaritani «o'yinchoq» qilib qo'yardi; endi signal — shakl orqali,
+         sokin kichik to'lqin esa faqat qo'shimcha (CSS, `iss-sonar`). */
+      id: LAYERS.alarm,
+      type: 'circle',
+      source: SOURCES.boilers,
+      filter: ['==', ['get', 'status'], 'inactive'],
+      layout: { visibility: visible(!district && !thermal) },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 5, 9, 6.4, 11, 8.4],
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-stroke-color': BOILER_STATUS.inactive.hex,
+        'circle-stroke-width': 1.1,
+        'circle-stroke-opacity': 0.9,
         'circle-pitch-alignment': 'map',
       },
     },
     {
       /* ⚠️ Viloyat ko'rinishida kotyol — WebGL nuqta (DOM emas): 2000 ta
          kotyol ham xaritani qotirmaydi. Tuman ko'rinishida uning o'rnini
-         katta, bosiladigan HTML pin egallaydi (`markers.ts`). */
+         3D qozon pini egallaydi (`markers.ts`).
+         ⚠️ USLUB — kartografik, «konfet» emas: kichik to'liq nuqta va nozik
+         to'q hoshiya; ALOQA YO'Q — ichi bo'sh kulrang halqa («signal yo'q»).
+         Holat rang VA shakl bilan beriladi — rangni ajratmaydigan odam uchun
+         ham o'qiladi. */
       id: LAYERS.dot,
       type: 'circle',
       source: SOURCES.boilers,
       layout: { visibility: visible(!district) },
       paint: {
-        'circle-color': thermal
-          ? ['case', HAS_TEMP, thermalColor(TEMP), NO_READING]
-          : STATUS_COLOR,
+        'circle-color': [
+          'case',
+          ['==', ['get', 'status'], 'offline'],
+          'rgba(0,0,0,0)',
+          thermal ? ['case', HAS_TEMP, thermalColor(TEMP), NO_READING] : STATUS_COLOR,
+        ],
         'circle-radius': [
           'interpolate',
           ['linear'],
           ['zoom'],
           7,
-          ['case', HOVER, 4.6, 2.7],
+          ['case', HOVER, 3.8, 2.3],
           9,
-          ['case', HOVER, 6.2, 3.9],
+          ['case', HOVER, 4.8, 3.1],
           11,
-          ['case', HOVER, 8, 5.4],
+          ['case', HOVER, 6.4, 4.4],
         ],
-        'circle-stroke-color': t.dark ? '#0a121c' : '#ffffff',
+        'circle-stroke-color': [
+          'case',
+          ['==', ['get', 'status'], 'offline'],
+          t.dark ? '#8a9ab0' : '#7a8aa0',
+          t.dark ? 'rgba(6,11,19,0.95)' : '#ffffff',
+        ],
         'circle-stroke-width': [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          7,
+          'case',
+          ['==', ['get', 'status'], 'offline'],
+          1.3,
           1,
-          11,
-          1.6,
         ],
+        'circle-opacity': 0.96,
         'circle-pitch-alignment': 'map',
       },
     },

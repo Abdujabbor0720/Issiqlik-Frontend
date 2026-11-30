@@ -1238,24 +1238,32 @@
   pointer-events: none;
 }
 .iss-sonar i {
+  /* ⚠️ Kichik va sokin: nuqta atrofidagi nishon-halqadan boshlanib, ingichka
+     chiziq bilan tarqaladi. Ilgari 30 px dan 57 px gacha qizil dog' edi va
+     xaritani o'yinchoqqa aylantirardi. */
   position: absolute;
-  top: -15px;
-  left: -15px;
-  width: 30px;
-  height: 30px;
-  border: 1.5px solid var(--st);
+  top: -7px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--st);
   border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--st) 26%, transparent),
-    transparent
-  );
   opacity: 0;
-  animation: iss-sonar 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+  animation: iss-sonar-soft 3.2s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
   animation-delay: var(--delay, 0s);
 }
+@keyframes iss-sonar-soft {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
 .iss-sonar i + i {
-  animation-delay: calc(var(--delay, 0s) + 1.4s);
+  animation-delay: calc(var(--delay, 0s) + 1.6s);
 }
 @keyframes iss-sonar {
   0% {
@@ -1271,10 +1279,10 @@
 /* Tor xarita (telefon) — sonar kichikroq, 16 tuman belgisi orasida
    «dog'» bo'lib qolmasin. */
 .iss-map[data-compact='true'] .iss-sonar i {
-  top: -10px;
-  left: -10px;
-  width: 20px;
-  height: 20px;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
 }
 
 /* Jonli o'zgarish — bir martalik to'lqin. */
