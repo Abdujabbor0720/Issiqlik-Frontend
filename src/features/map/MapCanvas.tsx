@@ -102,6 +102,30 @@ const COMPACT_WIDTH = 640;
 const PITCH_3D = 54;
 const BEARING_3D = -18;
 
+/**
+ * Ko'rsatma siljishi — MapLibre uni qaysi tomonga AG'DARSA ham (xarita
+ * chetida tepaga joy bo'lmasa — pastga) belgining USTIGA tushmasin.
+ * ⚠️ Bitta `[x, y]` siljish ag'darilganda ham «yuqoriga» qo'llanib, karta
+ * pinning ustiga tushardi va sichqoncha ostida titrash paydo bo'lardi.
+ */
+function aroundOffset(
+  dx: number,
+  dy: number,
+  { up, down, side }: { up: number; down: number; side: number },
+): maplibregl.Offset {
+  return {
+    center: [dx, dy - up],
+    top: [dx, dy + down],
+    'top-left': [dx, dy + down],
+    'top-right': [dx, dy + down],
+    bottom: [dx, dy - up],
+    'bottom-left': [dx, dy - up],
+    'bottom-right': [dx, dy - up],
+    left: [dx + side, dy - up / 2],
+    right: [dx - side, dy - up / 2],
+  };
+}
+
 /** MapLibre'ning ichki matnlari — o'zbekcha. */
 const UZ_LOCALE: Record<string, string> = {
   'CooperativeGesturesHandler.WindowsHelpText':
@@ -761,7 +785,7 @@ export default function MapCanvas({
       key: string,
       at: [number, number],
       html: () => string,
-      offset: number | [number, number] = 16,
+      offset: maplibregl.Offset = 16,
     ) => {
       const map = mapRef.current;
       if (!map) return;
@@ -777,7 +801,7 @@ export default function MapCanvas({
         });
         popupRef.current = popup;
       }
-      popup.setOffset(offset as maplibregl.Offset);
+      popup.setOffset(offset);
       popup.setLngLat(at);
       if (popupKey.current !== key || !popup.isOpen()) {
         popupKey.current = key;
@@ -872,7 +896,18 @@ export default function MapCanvas({
         hidePopup();
       });
     };
-    const onLeave = (): void => {
+    /*
+     * ⚠️⚠️ `mouseout` DOM'da KO'TARILADI: kursor pin ichida bir qismdan
+     * ikkinchisiga (boshdan uchiga) o'tsa ham konteynerga yetib keladi va
+     * MapLibre uni «xaritadan chiqildi» deb beradi — ko'rsatma sababsiz
+     * yopilardi. Faqat kursor haqiqatan XARITADAN TASHQARIGA chiqsa yopiladi;
+     * marker ustidagi holatni marker o'zi boshqaradi (`mouseleave`).
+     */
+    const onLeave = (event: MapMouseEvent): void => {
+      const related = (event.originalEvent as MouseEvent | undefined)
+        ?.relatedTarget as Node | null | undefined;
+      if (related && map.getContainer().contains(related)) return;
+      if (overMarker.current) return;
       setHover(null);
       canvas.style.cursor = '';
       hidePopup();
@@ -1145,7 +1180,11 @@ export default function MapCanvas({
             `badge:${id}:${current.total}:${current.workingPercent}`,
             [current.centerLng, current.centerLat],
             () => districtCardHtml(current),
-            [0, -(districtBadgeSize(current.total, false) / 2 + 6)],
+            aroundOffset(0, 0, {
+              up: districtBadgeSize(current.total, compactRef.current) / 2 + 6,
+              down: districtBadgeSize(current.total, compactRef.current) / 2 + 26,
+              side: districtBadgeSize(current.total, compactRef.current) / 2 + 8,
+            }),
           );
         });
         el.addEventListener('mouseleave', () => {
@@ -1232,7 +1271,11 @@ export default function MapCanvas({
             `pin:${id}:${current.status}:${current.temperature}`,
             [current.lng, current.lat],
             () => boilerCardHtml(current),
-            [shift[0], shift[1] - (compactRef.current ? 46 : 56)],
+            aroundOffset(shift[0], shift[1], {
+              up: (compactRef.current ? 32 : 40) + 18,
+              down: 10,
+              side: (compactRef.current ? 32 : 40) / 2 + 12,
+            }),
           );
         };
         const leave = (): void => {

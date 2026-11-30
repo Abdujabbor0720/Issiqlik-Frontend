@@ -787,6 +787,15 @@
   z-index: 100;
   pointer-events: none;
 }
+/* ⚠️⚠️ MapLibre ko'rsatma ichiga `pointer-events: auto` beradi. Karta pin
+   ustiga tushsa, sichqoncha unga «tegib», pin «sichqoncha ketdi» deb kartani
+   yopar va darhol qayta ochardi — belgi to'xtovsiz titrardi. Ko'rsatma —
+   faqat ko'rish uchun, sichqonchani USHLAMAYDI. */
+.iss-popup .maplibregl-popup-content,
+.iss-popup .maplibregl-popup-tip,
+.iss-popup * {
+  pointer-events: none !important;
+}
 .iss-popup .maplibregl-popup-content {
   padding: 0;
   background: transparent;
@@ -1131,8 +1140,11 @@
 .iss-pin__head svg {
   filter: drop-shadow(0 1px 1px rgb(8 20 40 / 0.18));
 }
+/* ⚠️ Ko'tarilish O'RAMA hover'iga bog'liq, boshning o'ziga EMAS: bosh
+   yuqoriga siljiganda kursor uning pastki chetidan «chiqib», bosh qaytib
+   tushar va yana ko'tarilardi — titrash. O'rama esa joyidan qimirlamaydi. */
+.iss-pin:hover .iss-pin__head,
 .iss-pin.is-hover .iss-pin__head,
-.iss-pin__head:hover,
 .iss-pin__head:focus-visible {
   transform: translateY(-3px) scale(1.12);
 }
