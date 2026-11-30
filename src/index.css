@@ -1108,29 +1108,28 @@
   width: var(--head);
   height: var(--head);
   place-items: center;
-  border-radius: 32%;
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--st) 78%, #fff) 0%,
-    var(--st) 52%,
-    color-mix(in srgb, var(--st) 82%, #000) 100%
-  );
+  /* ⚠️ Oq plitka + RANGLI kotyol chizmasi: alanga har doim issiq rangda,
+     holat esa RAMKA va uchida. Plitka holat rangiga bo'yalsa, qizil
+     «ishlamayapti» fonida to'q sariq alanga yo'qolib ketardi. */
+  border-radius: 30%;
+  background: linear-gradient(180deg, #ffffff 0%, #e9eff6 100%);
   box-shadow:
-    0 0 0 2px #fff,
-    0 2px 4px rgb(8 20 40 / 0.28),
-    0 12px 20px -8px color-mix(in srgb, var(--st) 70%, rgb(8 20 40));
+    0 0 0 2.5px var(--st),
+    0 0 0 5px color-mix(in srgb, var(--st) 26%, transparent),
+    0 10px 20px -8px rgb(8 20 40 / 0.55);
   cursor: pointer;
   transform-origin: 50% 100%;
   transition: transform 0.28s var(--ease-out-expo);
 }
 .dark .iss-pin__head {
+  background: linear-gradient(180deg, #eef3f9 0%, #d8e1ec 100%);
   box-shadow:
-    0 0 0 2px #0b1626,
-    0 0 0 3px color-mix(in srgb, var(--st) 55%, transparent),
-    0 12px 22px -8px color-mix(in srgb, var(--st) 60%, #000);
+    0 0 0 2.5px var(--st),
+    0 0 0 5px color-mix(in srgb, var(--st) 32%, transparent),
+    0 10px 22px -8px rgb(0 0 0 / 0.7);
 }
 .iss-pin__head svg {
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25));
+  filter: drop-shadow(0 1px 1px rgb(8 20 40 / 0.18));
 }
 .iss-pin.is-hover .iss-pin__head,
 .iss-pin__head:hover,
@@ -1186,7 +1185,9 @@
   color: var(--ink-faint);
 }
 .iss-pin[data-status='offline'] .iss-pin__head svg {
-  opacity: 0.78;
+  /* Aloqa yo'q — chizma «so'ngan»: olov ko'rinmaydi, ma'lumot yo'q. */
+  filter: grayscale(0.9);
+  opacity: 0.75;
 }
 .iss-pin__cold {
   position: absolute;

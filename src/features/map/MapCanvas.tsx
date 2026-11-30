@@ -985,7 +985,7 @@ export default function MapCanvas({
   const layoutPins = useCallback(() => {
     const map = mapRef.current;
     if (!map || pins.current.size === 0) return;
-    const head = compact ? 28 : 34;
+    const head = compact ? 32 : 40;
     const r = head + 7;
     const d = r * 0.74;
     const candidates: Array<[number, number]> = [
@@ -1232,7 +1232,7 @@ export default function MapCanvas({
             `pin:${id}:${current.status}:${current.temperature}`,
             [current.lng, current.lat],
             () => boilerCardHtml(current),
-            [shift[0], shift[1] - (compactRef.current ? 42 : 50)],
+            [shift[0], shift[1] - (compactRef.current ? 46 : 56)],
           );
         };
         const leave = (): void => {

@@ -4,7 +4,7 @@ import {
   ROOM_CONDITION,
   STATUS_ORDER,
 } from '@/shared/constants/status';
-import { boilerGlyphSvg } from '@/shared/ui/BoilerIcon';
+import { boilerIllustrationSvg } from '@/shared/ui/BoilerIcon';
 import { boilerName } from '@/shared/utils/boiler';
 import { formatRelativeUz } from '@/shared/utils/date';
 import { formatNumber, formatTemperature } from '@/shared/utils/format';
@@ -221,8 +221,8 @@ export function fillPin(
   const meta = BOILER_STATUS[point.status];
   const cold = Boolean(point.rooms && point.rooms.cold > 0);
   const alarm = point.status === 'inactive';
-  const head = compact ? 28 : 34;
-  const glyph = compact ? 20 : 24;
+  const head = compact ? 32 : 40;
+  const glyph = compact ? 26 : 33;
   el.dataset.status = point.status;
   el.classList.toggle('is-cold', cold);
   el.classList.toggle('is-alarm', alarm);
@@ -236,7 +236,7 @@ export function fillPin(
   const temp = pinTemperatureText(point);
 
   el.innerHTML = `${alarm ? '<span class="iss-pin__sonar" aria-hidden="true"></span><span class="iss-pin__sonar is-late" aria-hidden="true"></span>' : ''}
-    <button type="button" class="iss-pin__head" aria-label="${esc(pinAriaLabel(point))}">${boilerGlyphSvg(glyph, '#fff')}${
+    <button type="button" class="iss-pin__head" aria-label="${esc(pinAriaLabel(point))}">${boilerIllustrationSvg(glyph)}${
       cold
         ? `<span class="iss-pin__cold" title="Sovuq xona bor">${SNOWFLAKE}</span>`
         : ''

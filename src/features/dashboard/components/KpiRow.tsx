@@ -19,7 +19,7 @@ import type {
 import { BOILER_STATUS, STATUS_ORDER } from '@/shared/constants/status';
 import { thermalHex } from '@/shared/constants/thermal';
 import { AnimatedNumber } from '@/shared/ui/AnimatedNumber';
-import { BoilerIcon } from '@/shared/ui/BoilerIcon';
+import { BoilerIllustration } from '@/shared/ui/BoilerIcon';
 import { Sparkline } from '@/shared/ui/Sparkline';
 import { StatusRing } from '@/shared/ui/StatusRing';
 import { cn } from '@/shared/utils/cn';
@@ -299,8 +299,8 @@ function HealthHero({ summary }: { summary: DashboardSummary }) {
             Ishlayotgan qozonxonalar
           </p>
         </div>
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100 ring-inset dark:bg-brand-400/12 dark:text-brand-200 dark:ring-brand-400/20">
-          <BoilerIcon className="size-4" />
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[linear-gradient(180deg,#ffffff,#eef3f8)] shadow-[var(--shadow-card)] ring-1 ring-[var(--border-subtle)] ring-inset">
+          <BoilerIllustration size={30} />
         </span>
       </div>
 
