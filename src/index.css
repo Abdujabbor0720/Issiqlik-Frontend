@@ -1124,15 +1124,16 @@
 }
 .iss-pin__head {
   position: absolute;
-  left: 50%;
-  bottom: calc(var(--w) * 0.1);
+  /* ⚠️ `translateX(-50%)` EMAS: toq/juft farqidan yarim piksel siljish
+     chiqib, 3D rasm xiralashardi. Ikkala en ham juft — chap chekka butun. */
+  left: calc((var(--w) - var(--bw)) / 2);
+  bottom: 6px;
   z-index: 1;
   display: block;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  transform: translateX(-50%);
   transform-origin: 50% 100%;
   transition: transform 0.28s var(--ease-out-expo);
 }
@@ -1142,8 +1143,7 @@
   user-select: none;
   /* Qozon xaritaga SOYA tashlaydi va to'q fonda ingichka yorug' kontur
      bilan ajraladi — «yopishtirilgan rasm» emas, hajmli obyekt. */
-  filter: drop-shadow(0 0 0.8px rgb(255 255 255 / 0.55))
-    drop-shadow(0 5px 5px rgb(2 8 18 / 0.55));
+  filter: drop-shadow(0 3px 2px rgb(2 8 18 / 0.5));
 }
 /* ⚠️ Ko'tarilish O'RAMA hover'iga bog'liq, boshning o'ziga EMAS: bosh
    yuqoriga siljiganda kursor uning pastki chetidan «chiqib», bosh qaytib
@@ -1151,7 +1151,7 @@
 .iss-pin:hover .iss-pin__head,
 .iss-pin.is-hover .iss-pin__head,
 .iss-pin__head:focus-visible {
-  transform: translateX(-50%) translateY(-4px) scale(1.07);
+  transform: translateY(-4px);
 }
 .iss-pin:hover .iss-pin__halo,
 .iss-pin.is-hover .iss-pin__halo {
@@ -1193,9 +1193,7 @@
 }
 /* Aloqa yo'q — qozon «so'ngan»: rangsiz, olov ko'rinmaydi. */
 .iss-pin[data-status='offline'] .iss-pin__head img {
-  filter: grayscale(0.9) brightness(0.88)
-    drop-shadow(0 0 0.8px rgb(255 255 255 / 0.4))
-    drop-shadow(0 5px 5px rgb(2 8 18 / 0.5));
+  filter: grayscale(0.9) brightness(0.88) drop-shadow(0 3px 2px rgb(2 8 18 / 0.5));
 }
 .iss-pin__cold {
   position: absolute;

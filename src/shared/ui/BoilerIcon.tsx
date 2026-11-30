@@ -1,6 +1,11 @@
 import { forwardRef, type SVGProps } from 'react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
-import boiler3dUrl from '@/assets/map/boiler-3d.webp';
+import boiler3d46 from '@/assets/map/boiler-3d-46.webp';
+import boiler3d60 from '@/assets/map/boiler-3d-60.webp';
+import boiler3d92 from '@/assets/map/boiler-3d-92.webp';
+import boiler3d120 from '@/assets/map/boiler-3d-120.webp';
+import boiler3d138 from '@/assets/map/boiler-3d-138.webp';
+import boiler3d180 from '@/assets/map/boiler-3d-180.webp';
 
 /*
  * KOTYOL BELGISI — tizimning yagona qozon piktogrammasi.
@@ -50,28 +55,53 @@ import boiler3dUrl from '@/assets/map/boiler-3d.webp';
  *
  * ⚠️ Qayta render: sahnani headless Chrome'da `?size=2048&yaw=0.55` bilan
  * ochib, shaffof fon bilan skrinshot oling, qozon chegarasiga (2% chekka
- * bilan) kesib, bo'yi 192 px WebP'ga kichraytiring (≈ 8 KB, nisbat 0.484 —
- * o'zgarsa `BOILER_3D_ASPECT` ham yangilanadi). 192 px — 56 px bo'yli pinni
- * 3x ekranda ham tiniq beradi.
+ * bilan) kesib, 46/60/92/120/138/180 px bo'yli WebP'larga (juft en, yengil
+ * o'tkirlashtirish) kichraytiring; nisbat o'zgarsa `BOILER_3D_ASPECT` va
+ * `BOILER_3D_SOURCES` dagi enlar ham yangilanadi.
  */
-export const BOILER_3D_URL: string = boiler3dUrl;
+/**
+ * ⚠️⚠️ TINIQLIK — har ekran zichligi uchun OLDINDAN tayyorlangan o'lcham.
+ * Bitta katta rasmni brauzer 3 baravar kichraytirsa, u «yumshoq» (xira)
+ * chiqadi. Endi 1x/2x/3x (oddiy pin 60 px, telefon 46 px) Lanczos bilan
+ * bosqichma-bosqich kichraytirilib, yengil o'tkirlashtirilgan; brauzer
+ * `srcset` dan kerakligini o'zi tanlaydi. Eni har doim JUFT — markaz butun
+ * pikselga tushadi (toq enda yarim piksel siljish rasmni xiralashtirardi).
+ */
+const BOILER_3D_SOURCES: Array<[string, number]> = [
+  [boiler3d46, 22],
+  [boiler3d60, 30],
+  [boiler3d92, 46],
+  [boiler3d120, 58],
+  [boiler3d138, 68],
+  [boiler3d180, 88],
+];
+const BOILER_3D_SRCSET = BOILER_3D_SOURCES.map(([url, w]) => `${url} ${w}w`).join(', ');
+
+/** Zaxira manba (srcset'ni bilmaydigan muhit uchun). */
+export const BOILER_3D_URL: string = boiler3d120;
 
 /** Render nisbati (eni / bo'yi) — rasm qozon siluetiga kesilgan, vertikal. */
-export const BOILER_3D_ASPECT = 0.484;
+export const BOILER_3D_ASPECT = 0.486;
+
+/** Berilgan bo'y uchun JUFT en, px — tayyor rasmlar bilan AYNI qoida. */
+export function boiler3dWidth(height: number): number {
+  return 2 * Math.round((height * BOILER_3D_ASPECT) / 2);
+}
 
 /** 3D qozon — HTML satri (xarita pini React'siz chiziladi). `height` — bo'yi, px. */
 export function boiler3dImg(height: number): string {
-  const width = Math.round(height * BOILER_3D_ASPECT);
-  return `<img class="iss-boiler-3d" src="${BOILER_3D_URL}" width="${width}" height="${height}" style="width:${width}px;height:${height}px" alt="" draggable="false" decoding="async" />`;
+  const width = boiler3dWidth(height);
+  return `<img class="iss-boiler-3d" src="${BOILER_3D_URL}" srcset="${BOILER_3D_SRCSET}" sizes="${width}px" width="${width}" height="${height}" style="width:${width}px;height:${height}px" alt="" draggable="false" decoding="async" />`;
 }
 
-/** 3D qozon — React (KPI, kotyollar sahifasi). */
+/** 3D qozon — React (KPI, kotyollar sahifasi). `size` — BO'YI, px. */
 export function Boiler3D({ size = 32, className }: { size?: number; className?: string }) {
-  /* `size` — BO'YI: rasm vertikal (qozon siluetiga kesilgan). */
-  const width = Math.round(size * BOILER_3D_ASPECT);
+  const width = boiler3dWidth(size);
   return (
     <img
       src={BOILER_3D_URL}
+      srcSet={BOILER_3D_SRCSET}
+      sizes={`${width}px`}
       width={width}
       height={size}
       style={{ width, height: size }}

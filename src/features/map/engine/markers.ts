@@ -4,7 +4,7 @@ import {
   ROOM_CONDITION,
   STATUS_ORDER,
 } from '@/shared/constants/status';
-import { BOILER_3D_ASPECT, boiler3dImg } from '@/shared/ui/BoilerIcon';
+import { boiler3dImg, boiler3dWidth } from '@/shared/ui/BoilerIcon';
 import { boilerName } from '@/shared/utils/boiler';
 import { formatRelativeUz } from '@/shared/utils/date';
 import { formatNumber, formatTemperature } from '@/shared/utils/format';
@@ -223,13 +223,14 @@ export function fillPin(
   const alarm = point.status === 'inactive';
   /* Qozon BO'YI va yer ellipsi ENI — `pinMetrics` bilan AYNI (joylashuv,
      ko'rsatma siljishi va kabel boshi shu o'lchamlarga tayanadi). */
-  const { height, width } = pinMetrics(compact);
+  const { height, width, body } = pinMetrics(compact);
   el.dataset.status = point.status;
   el.classList.toggle('is-cold', cold);
   el.classList.toggle('is-alarm', alarm);
   el.style.setProperty('--st', meta.hex);
   el.style.setProperty('--h', `${height}px`);
   el.style.setProperty('--w', `${width}px`);
+  el.style.setProperty('--bw', `${body}px`);
   el.style.setProperty(
     '--delay',
     `${(-stablePhase(point.id) * 2.6).toFixed(2)}s`,
@@ -261,8 +262,9 @@ export function pinMetrics(compact: boolean): {
   width: number;
 } {
   const height = compact ? 46 : 60;
-  const body = Math.round(height * BOILER_3D_ASPECT);
-  return { height, body, width: Math.round(body * 1.35) };
+  const body = boiler3dWidth(height);
+  /* Juft en — pin markazi butun pikselda (yarim piksel rasmni xiralashtiradi). */
+  return { height, body, width: 2 * Math.round((body * 1.35) / 2) };
 }
 
 /* ───────────────────────── Puls va to'lqin ───────────────────────── */

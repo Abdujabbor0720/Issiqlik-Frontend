@@ -1199,7 +1199,7 @@ export default function MapCanvas({
           element: el,
           anchor: 'top',
           offset: [0, -size / 2],
-          subpixelPositioning: true,
+          /* ⚠️ Butun piksel: ulushda rasm/matn xiralashadi. */ subpixelPositioning: false,
         })
           .setLngLat([props.centerLng, props.centerLat])
           .addTo(map);
@@ -1293,7 +1293,7 @@ export default function MapCanvas({
         const marker = new maplibregl.Marker({
           element: el,
           anchor: 'bottom',
-          subpixelPositioning: true,
+          /* ⚠️ Butun piksel: ulushda rasm/matn xiralashadi. */ subpixelPositioning: false,
         })
           .setLngLat([point.lng, point.lat])
           .addTo(map);
@@ -1340,7 +1340,7 @@ export default function MapCanvas({
         }
         const marker = new maplibregl.Marker({
           element: sonarElement(point),
-          subpixelPositioning: true,
+          /* ⚠️ Butun piksel: ulushda rasm/matn xiralashadi. */ subpixelPositioning: false,
         })
           .setLngLat([point.lng, point.lat])
           .addTo(map);
@@ -1466,7 +1466,7 @@ export default function MapCanvas({
       element: el,
       anchor: 'top',
       offset: [0, -size / 2],
-      subpixelPositioning: true,
+      /* ⚠️ Butun piksel: ulushda rasm/matn xiralashadi. */ subpixelPositioning: false,
     })
       .setLngLat([props.centerLng, props.centerLat])
       .addTo(map);

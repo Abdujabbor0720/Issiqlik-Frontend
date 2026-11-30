@@ -161,7 +161,7 @@ Kod: `src/features/map/` — `MapCanvas.tsx` (komponent), `engine/style.ts`
   (three.js, PBR, ~100 ming uchburchak) va `design/boiler-3d/boiler.glb` (Blender
   va boshqa 3D dasturlarda ochiladi). Devoriy gaz qozoni: koaksial mo'ri, katta
   oynada qatlamli alanga, «65°C» LCD, manometr, qizil/sariq/ko'k quvurlar va
-  jo'mraklar → `src/assets/map/boiler-3d.webp` (bo'yi 192 px, ≈8 KB).
+  jo'mraklar → `src/assets/map/boiler-3d-{46,60,92,120,138,180}.webp` (srcset, 1x/2x/3x, juft en).
   Menyuda — bir rangli siluet (Energy Icons `boiler-48-bold`, MIT). Pin —
   to'q ko'k plitka, holat — ramka rangida.
 
