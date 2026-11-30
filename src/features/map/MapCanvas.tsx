@@ -70,11 +70,9 @@ import {
   sonarElement,
   thermalHex,
 } from './engine/markers';
-import {
-  basemapLayers,
-  buildStyle,
-  mapTheme,
-} from './engine/style';
+import { FlowOverlay, type FlowHub, type FlowItem } from './engine/flow';
+import { thermalHex as thermalColorOf } from '@/shared/constants/thermal';
+import { basemapLayers, buildStyle, mapTheme } from './engine/style';
 
 export interface DistrictMapProps {
   geojson: DistrictGeoJson;
@@ -96,6 +94,9 @@ const NEIGHBOURS: Array<{ label: string; at: [number, number] }> = [
   { label: 'Farg‘ona viloyati', at: [71.86, 40.43] },
   { label: 'Qirg‘iziston', at: [72.98, 40.36] },
 ];
+
+/** Tuman markazidagi tugun radiusi, px — kabellar shu chetda tugaydi. */
+const HUB_RADIUS = 13;
 
 /** Tor xarita (telefon) — belgilar kichikroq, tuman paneli yashiriladi. */
 const COMPACT_WIDTH = 640;
@@ -165,11 +166,11 @@ const PIN_PRIORITY: Record<string, number> = {
  * ⚠️ Tuman bosilganda SAHIFA ALMASHMAYDI — u umumiy tanlovga yoziladi
  * (`filters.store`): dashboard, ro'yxat va hisobot o'sha tanlovga ergashadi.
  *
- * ⚠️ ANIMATSIYALAR MA'NOLI va ARZON: «ishlamayapti» kotyol atrofida sonar,
- * holati SHU DAQIQADA o'zgargan kotyolda bir martalik to'lqin, kamera
- * parvozi. Hammasi CSS (kompozitor) yoki kamera — xarita bekorga
- * qayta chizilmaydi. Ilgari kotyoldan markazga tortilgan «oqim» chiziqlari
- * doimiy kanvas animatsiyasi edi: ham og'ir, ham ma'nosiz edi.
+ * ⚠️ ANIMATSIYALAR MA'NOLI va ARZON: kotyoldan tuman markaziga doimiy OQIM
+ * (`engine/flow.ts` — tezligi holatga bog'liq, aloqasi yo'qda oqim yo'q),
+ * «ishlamayapti» kotyol atrofida sonar, holati SHU DAQIQADA o'zgargan
+ * kotyolda bir martalik to'lqin, kamera parvozi. Oqim — yengil canvas
+ * (xarita bekorga qayta chizilmaydi), qolgani CSS (kompozitor).
  */
 export default function MapCanvas({
   geojson,
@@ -252,7 +253,9 @@ export default function MapCanvas({
   const bboxKey = geojson.bbox?.join(',') ?? '';
   const targetBox = useMemo<LngLatBox | null>(() => {
     if (selectedFeature) return geometryBounds(selectedFeature.geometry);
-    const fromServer = bboxToBox(bboxKey ? bboxKey.split(',').map(Number) : null);
+    const fromServer = bboxToBox(
+      bboxKey ? bboxKey.split(',').map(Number) : null,
+    );
     if (fromServer) return fromServer;
     // Zaxira: server `bbox` bermasa — barcha tumanlar geometriyasidan.
     let box: LngLatBox | null = null;
@@ -290,15 +293,24 @@ export default function MapCanvas({
     const top = gap;
     const controls = outer.querySelector('[data-map-chrome="controls"]');
     if (controls) {
-      left = Math.max(left, controls.getBoundingClientRect().right - box.left + gap * 0.6);
+      left = Math.max(
+        left,
+        controls.getBoundingClientRect().right - box.left + gap * 0.6,
+      );
     }
     const legend = outer.querySelector('[data-map-chrome="legend"]');
     if (legend) {
-      bottom = Math.max(bottom, box.bottom - legend.getBoundingClientRect().top + gap * 0.6);
+      bottom = Math.max(
+        bottom,
+        box.bottom - legend.getBoundingClientRect().top + gap * 0.6,
+      );
     }
     const panel = outer.querySelector('[data-map-chrome="panel"]');
     if (panel) {
-      right = Math.max(right, box.right - panel.getBoundingClientRect().left + gap * 0.6);
+      right = Math.max(
+        right,
+        box.right - panel.getBoundingClientRect().left + gap * 0.6,
+      );
     }
     return {
       top,
@@ -330,7 +342,8 @@ export default function MapCanvas({
         pitch: threeD ? PITCH_3D : 0,
         essential: true,
       };
-      if (animate && !reducedMotion) map.flyTo({ ...options, duration: 1300, curve: 1.2 });
+      if (animate && !reducedMotion)
+        map.flyTo({ ...options, duration: 1300, curve: 1.2 });
       else map.jumpTo(options);
     },
     [targetBox, threeD, measurePadding, reducedMotion],
@@ -358,40 +371,37 @@ export default function MapCanvas({
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
-      container: node,
-      style: buildStyle(start.theme, start.showBasemap),
-      bounds: start.targetBox ?? undefined,
-      fitBoundsOptions: { padding: 40 },
-      attributionControl: false,
-      /* ⚠️ Kooperativ jestlar: sahifani aylantirayotgan odam xarita ustidan
+        container: node,
+        style: buildStyle(start.theme, start.showBasemap),
+        bounds: start.targetBox ?? undefined,
+        fitBoundsOptions: { padding: 40 },
+        attributionControl: false,
+        /* ⚠️ Kooperativ jestlar: sahifani aylantirayotgan odam xarita ustidan
          o'tganda u «tutib olib» kattalashib ketmaydi — Ctrl + g'ildirak.
          To'liq ekranda o'chiriladi (u yerda aylantiradigan sahifa yo'q). */
-      cooperativeGestures: true,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
-      maxPitch: 62,
-      minZoom: 6,
-      maxZoom: 17,
-      renderWorldCopies: false,
-      fadeDuration: 160,
-      locale: UZ_LOCALE,
-      reduceMotion: start.reducedMotion,
-      /* ⚠️ Piksel zichligi 2 bilan cheklanadi: 3x ekranda kanvas 9 baravar
+        cooperativeGestures: true,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        maxPitch: 62,
+        minZoom: 6,
+        maxZoom: 17,
+        renderWorldCopies: false,
+        fadeDuration: 160,
+        locale: UZ_LOCALE,
+        reduceMotion: start.reducedMotion,
+        /* ⚠️ Piksel zichligi 2 bilan cheklanadi: 3x ekranda kanvas 9 baravar
          katta bo'lib, farqi sezilmagan holda xotira va GPU'ni yerdi. */
-      pixelRatio: Math.min(2, window.devicePixelRatio || 1),
-      canvasContextAttributes: { antialias: true },
-    });
+        pixelRatio: Math.min(2, window.devicePixelRatio || 1),
+        canvasContextAttributes: { antialias: true },
+      });
     } catch (error) {
       console.warn('[xarita] yaratib bo‘lmadi', error);
       setUnsupported(true);
       return;
     }
     map.touchZoomRotate.disableRotation();
-    map.addControl(
-      new maplibregl.AttributionControl(),
-      'bottom-right',
-    );
+    map.addControl(new maplibregl.AttributionControl(), 'bottom-right');
 
     /* ⚠️ Tayl/shrift yuklanmasa (internet yo'q) — xato KONSOLNI to'ldirmaydi:
        tumanlar va kotyollar fon xaritasiz ham to'liq ishlaydi. */
@@ -497,7 +507,10 @@ export default function MapCanvas({
   const geometryRef = useRef(geojson);
   geometryRef.current = geojson;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const outlineRings = useMemo(() => regionOutline(geometryRef.current), [geometryKey]);
+  const outlineRings = useMemo(
+    () => regionOutline(geometryRef.current),
+    [geometryKey],
+  );
 
   useEffect(() => {
     const map = mapRef.current;
@@ -630,7 +643,17 @@ export default function MapCanvas({
         basemap: showBasemap,
       }),
     );
-  }, [ready, theme, dark, mode, view, selectedId, threeD, showBasemap, outlineRings]);
+  }, [
+    ready,
+    theme,
+    dark,
+    mode,
+    view,
+    selectedId,
+    threeD,
+    showBasemap,
+    outlineRings,
+  ]);
 
   /* ───────────────────────── Kamera ───────────────────────── */
 
@@ -709,20 +732,32 @@ export default function MapCanvas({
   const compactRef = useRef(compact);
   compactRef.current = compact;
 
-  const setHover = useCallback((next: { source: string; id: string } | null) => {
-    const map = mapRef.current;
-    if (!map) return;
-    const prev = hover.current;
-    if (prev && (!next || prev.id !== next.id || prev.source !== next.source)) {
-      if (map.getSource(prev.source)) {
-        map.setFeatureState({ source: prev.source, id: prev.id }, { hover: false });
+  const setHover = useCallback(
+    (next: { source: string; id: string } | null) => {
+      const map = mapRef.current;
+      if (!map) return;
+      const prev = hover.current;
+      if (
+        prev &&
+        (!next || prev.id !== next.id || prev.source !== next.source)
+      ) {
+        if (map.getSource(prev.source)) {
+          map.setFeatureState(
+            { source: prev.source, id: prev.id },
+            { hover: false },
+          );
+        }
       }
-    }
-    if (next && map.getSource(next.source)) {
-      map.setFeatureState({ source: next.source, id: next.id }, { hover: true });
-    }
-    hover.current = next;
-  }, []);
+      if (next && map.getSource(next.source)) {
+        map.setFeatureState(
+          { source: next.source, id: next.id },
+          { hover: true },
+        );
+      }
+      hover.current = next;
+    },
+    [],
+  );
 
   const showPopup = useCallback(
     (
@@ -766,7 +801,9 @@ export default function MapCanvas({
     if (!ready || !map) return;
     const canvas = map.getCanvas();
 
-    const queryBoiler = (event: MapMouseEvent): MapGeoJSONFeature | undefined => {
+    const queryBoiler = (
+      event: MapMouseEvent,
+    ): MapGeoJSONFeature | undefined => {
       if (!map.getLayer(LAYERS.dot)) return undefined;
       const { x, y } = event.point;
       /* ⚠️ Nuqta 6–10 px — bosish/sichqoncha uchun ±6 px tolerans, aks
@@ -779,9 +816,13 @@ export default function MapCanvas({
         { layers: [LAYERS.dot] },
       )[0];
     };
-    const queryDistrict = (event: MapMouseEvent): MapGeoJSONFeature | undefined =>
+    const queryDistrict = (
+      event: MapMouseEvent,
+    ): MapGeoJSONFeature | undefined =>
       map.getLayer(LAYERS.districtFill)
-        ? map.queryRenderedFeatures(event.point, { layers: [LAYERS.districtFill] })[0]
+        ? map.queryRenderedFeatures(event.point, {
+            layers: [LAYERS.districtFill],
+          })[0]
         : undefined;
 
     let frame = 0;
@@ -801,7 +842,12 @@ export default function MapCanvas({
           setHover({ source: SOURCES.boilers, id });
           canvas.style.cursor = 'pointer';
           if (point) {
-            showPopup(`b:${id}:${point.status}:${point.temperature}`, [point.lng, point.lat], () => boilerCardHtml(point), 12);
+            showPopup(
+              `b:${id}:${point.status}:${point.temperature}`,
+              [point.lng, point.lat],
+              () => boilerCardHtml(point),
+              12,
+            );
           }
           return;
         }
@@ -813,7 +859,12 @@ export default function MapCanvas({
           setHover({ source: SOURCES.districts, id });
           canvas.style.cursor = isSelected ? '' : 'pointer';
           if (props && !isSelected) {
-            showPopup(`d:${id}:${props.total}:${props.workingPercent}:${props.avgTemperature}`, [e.lngLat.lng, e.lngLat.lat], () => districtCardHtml(props), 18);
+            showPopup(
+              `d:${id}:${props.total}:${props.workingPercent}:${props.avgTemperature}`,
+              [e.lngLat.lng, e.lngLat.lat],
+              () => districtCardHtml(props),
+              18,
+            );
           } else {
             hidePopup();
           }
@@ -832,7 +883,9 @@ export default function MapCanvas({
     const onClick = (event: MapMouseEvent): void => {
       const boiler = queryBoiler(event);
       if (boiler) {
-        const point = latest.current.pointsById.get(String(boiler.properties.id));
+        const point = latest.current.pointsById.get(
+          String(boiler.properties.id),
+        );
         if (point) latest.current.onPointClick?.(point);
         return;
       }
@@ -885,14 +938,23 @@ export default function MapCanvas({
     const map = mapRef.current;
     if (!map) return;
     const entries = [...badges.current.entries()]
-      .map(([id, entry]) => ({ id, entry, props: latest.current.districtsById.get(id) }))
-      .filter((item): item is { id: string; entry: MarkerEntry; props: DistrictStats } =>
-        Boolean(item.props),
+      .map(([id, entry]) => ({
+        id,
+        entry,
+        props: latest.current.districtsById.get(id),
+      }))
+      .filter(
+        (
+          item,
+        ): item is { id: string; entry: MarkerEntry; props: DistrictStats } =>
+          Boolean(item.props),
       )
       .sort((a, b) => b.props.total - a.props.total);
     const placed: Array<[number, number, number, number]> = [];
     const hits = (r: [number, number, number, number]): boolean =>
-      placed.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+      placed.some(
+        (b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1],
+      );
     const geometry = entries.map(({ entry, props }) => {
       const p = map.project([props.centerLng, props.centerLat]);
       const size = districtBadgeSize(props.total, compact);
@@ -944,24 +1006,37 @@ export default function MapCanvas({
       [0, -2 * r],
     ];
     const items = [...pins.current.entries()]
-      .map(([id, entry]) => ({ entry, point: latest.current.pointsById.get(id) }))
-      .filter((item): item is { entry: MarkerEntry; point: BoilerPoint } => Boolean(item.point))
+      .map(([id, entry]) => ({
+        entry,
+        point: latest.current.pointsById.get(id),
+      }))
+      .filter((item): item is { entry: MarkerEntry; point: BoilerPoint } =>
+        Boolean(item.point),
+      )
       .sort(
         (a, b) =>
-          (PIN_PRIORITY[a.point.status] ?? 9) - (PIN_PRIORITY[b.point.status] ?? 9) ||
+          (PIN_PRIORITY[a.point.status] ?? 9) -
+            (PIN_PRIORITY[b.point.status] ?? 9) ||
           a.point.id.localeCompare(b.point.id),
       );
     const heads: Array<[number, number, number, number]> = [];
     const placed: Array<{ entry: MarkerEntry; x: number; top: number }> = [];
-    const overlaps = (a: [number, number, number, number], b: [number, number, number, number]): boolean =>
-      a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+    const overlaps = (
+      a: [number, number, number, number],
+      b: [number, number, number, number],
+    ): boolean => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
     for (const { entry, point } of items) {
       const p = map.project([point.lng, point.lat]);
       let chosen = candidates[0];
       for (const c of candidates) {
         const x = p.x + c[0];
         const top = p.y + c[1] - (head + 9);
-        const rect: [number, number, number, number] = [x - head / 2 - 2, top - 2, x + head / 2 + 2, top + head + 2];
+        const rect: [number, number, number, number] = [
+          x - head / 2 - 2,
+          top - 2,
+          x + head / 2 + 2,
+          top + head + 2,
+        ];
         if (!heads.some((h) => overlaps(rect, h))) {
           chosen = c;
           break;
@@ -979,8 +1054,15 @@ export default function MapCanvas({
     }
     const chips: Array<[number, number, number, number]> = [];
     for (const { entry, x, top } of placed) {
-      const chip: [number, number, number, number] = [x + head / 2 + 4, top + 4, x + head / 2 + 52, top + 22];
-      const free = !heads.some((h) => overlaps(chip, h)) && !chips.some((c) => overlaps(chip, c));
+      const chip: [number, number, number, number] = [
+        x + head / 2 + 4,
+        top + 4,
+        x + head / 2 + 52,
+        top + 22,
+      ];
+      const free =
+        !heads.some((h) => overlaps(chip, h)) &&
+        !chips.some((c) => overlaps(chip, c));
       if (free) chips.push(chip);
       entry.el.classList.toggle('no-temp', !free);
     }
@@ -1014,7 +1096,11 @@ export default function MapCanvas({
     if (view === 'region') {
       geojson.features.forEach((feature, index) => {
         const props = feature.properties;
-        if (!Number.isFinite(props.centerLat) || !Number.isFinite(props.centerLng)) return;
+        if (
+          !Number.isFinite(props.centerLat) ||
+          !Number.isFinite(props.centerLng)
+        )
+          return;
         wanted.add(props.districtId);
         const size = districtBadgeSize(props.total, compact);
         const sig = `${size}|${props.total}|${props.active}|${props.medium}|${props.inactive}|${props.offline}|${props.workingPercent}|${props.shortName}`;
@@ -1048,7 +1134,12 @@ export default function MapCanvas({
           const current = latest.current.districtsById.get(id);
           if (!current) return;
           setHover({ source: SOURCES.districts, id });
-          showPopup(`badge:${id}:${current.total}:${current.workingPercent}`, [current.centerLng, current.centerLat], () => districtCardHtml(current), [0, -(districtBadgeSize(current.total, false) / 2 + 6)]);
+          showPopup(
+            `badge:${id}:${current.total}:${current.workingPercent}`,
+            [current.centerLng, current.centerLat],
+            () => districtCardHtml(current),
+            [0, -(districtBadgeSize(current.total, false) / 2 + 6)],
+          );
         });
         el.addEventListener('mouseleave', () => {
           overMarker.current = false;
@@ -1074,7 +1165,16 @@ export default function MapCanvas({
       }
     }
     layoutBadgeNames();
-  }, [ready, geojson, view, compact, layoutBadgeNames, setHover, showPopup, hidePopup]);
+  }, [
+    ready,
+    geojson,
+    view,
+    compact,
+    layoutBadgeNames,
+    setHover,
+    showPopup,
+    hidePopup,
+  ]);
 
   // Kotyol pinlari — faqat tuman ko'rinishida.
   useEffect(() => {
@@ -1085,7 +1185,8 @@ export default function MapCanvas({
     if (view === 'district') {
       for (const point of points ?? []) {
         if (point.districtId !== selectedId) continue;
-        if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) continue;
+        if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng))
+          continue;
         wanted.add(point.id);
         const sig = `${compact}|${pinSignature(point)}`;
         const existing = store.get(point.id);
@@ -1093,7 +1194,8 @@ export default function MapCanvas({
           existing.marker.setLngLat([point.lng, point.lat]);
           if (existing.sig !== sig) {
             fillPin(existing.el, point, compact);
-            existing.el.style.zIndex = point.status === 'inactive' ? '30' : '20';
+            existing.el.style.zIndex =
+              point.status === 'inactive' ? '30' : '20';
             existing.sig = sig;
           } else {
             updatePinTemperature(existing.el, point);
@@ -1119,7 +1221,12 @@ export default function MapCanvas({
           if (!current) return;
           el.classList.add('is-hover');
           const shift = pins.current.get(id)?.offset ?? [0, 0];
-          showPopup(`pin:${id}:${current.status}:${current.temperature}`, [current.lng, current.lat], () => boilerCardHtml(current), [shift[0], shift[1] - (compactRef.current ? 40 : 48)]);
+          showPopup(
+            `pin:${id}:${current.status}:${current.temperature}`,
+            [current.lng, current.lat],
+            () => boilerCardHtml(current),
+            [shift[0], shift[1] - (compactRef.current ? 40 : 48)],
+          );
         };
         const leave = (): void => {
           overMarker.current = false;
@@ -1148,7 +1255,16 @@ export default function MapCanvas({
       }
     }
     layoutPins();
-  }, [ready, points, view, selectedId, compact, showPopup, hidePopup, layoutPins]);
+  }, [
+    ready,
+    points,
+    view,
+    selectedId,
+    compact,
+    showPopup,
+    hidePopup,
+    layoutPins,
+  ]);
 
   // Viloyat ko'rinishida — «ishlamayapti» kotyollar sonari.
   useEffect(() => {
@@ -1161,7 +1277,8 @@ export default function MapCanvas({
     if (view === 'region' && mode === 'status' && !reducedMotion) {
       for (const point of points ?? []) {
         if (point.status !== 'inactive') continue;
-        if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) continue;
+        if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng))
+          continue;
         wanted.add(point.id);
         const existing = store.get(point.id);
         if (existing) {
@@ -1184,6 +1301,98 @@ export default function MapCanvas({
       }
     }
   }, [ready, points, view, mode, reducedMotion]);
+
+  /* ───────────────────────── Oqim (kotyol → markaz) ───────────────────────── */
+
+  const flowRef = useRef<FlowOverlay | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const overlay = new FlowOverlay(map);
+    /* Yonma-yon pinlar ekranda surilgan bo'lsa, kabel pin UCHIDAN chiqadi. */
+    overlay.setOffsetResolver((id) => pins.current.get(id)?.offset);
+    flowRef.current = overlay;
+    return () => {
+      overlay.destroy();
+      flowRef.current = null;
+    };
+  }, [ready]);
+
+  useEffect(() => {
+    const overlay = flowRef.current;
+    if (!ready || !overlay) return;
+    const district = view === 'district';
+    const hubs: FlowHub[] = [];
+    if (district && selectedFeature) {
+      hubs.push({
+        id: selectedFeature.properties.districtId,
+        lng: selectedFeature.properties.centerLng,
+        lat: selectedFeature.properties.centerLat,
+        radius: HUB_RADIUS,
+      });
+    } else if (!district) {
+      for (const feature of geojson.features) {
+        const props = feature.properties;
+        if (!Number.isFinite(props.centerLat) || !Number.isFinite(props.centerLng)) continue;
+        hubs.push({
+          id: props.districtId,
+          lng: props.centerLng,
+          lat: props.centerLat,
+          radius: districtBadgeSize(props.total, compact) / 2 + 1,
+        });
+      }
+    }
+    const flows: FlowItem[] = [];
+    for (const point of points ?? []) {
+      if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) continue;
+      if (district && point.districtId !== selectedId) continue;
+      flows.push({
+        id: point.id,
+        lng: point.lng,
+        lat: point.lat,
+        hubId: point.districtId,
+        status: point.status,
+        color:
+          mode === 'thermal'
+            ? thermalColorOf(point.temperature)
+            : BOILER_STATUS[point.status].hex,
+      });
+    }
+    overlay.setData({
+      flows,
+      hubs,
+      detail: district ? 'district' : 'region',
+      dark,
+      reducedMotion,
+      /* ⚠️ 3D da oqim YO'Q: qiya kamerada ekran tekisligidagi egri chiziqlar
+         issiqlik ustunlarini kesib o'tib, «sim to'ri» bo'lib ko'rinardi. */
+      enabled: !threeD,
+    });
+  }, [ready, points, geojson, view, selectedId, selectedFeature, mode, dark, reducedMotion, threeD, compact]);
+
+  /* Tuman ko'rinishida markaz — kabellar yig'iladigan TUGUN. */
+  const hubMarker = useRef<maplibregl.Marker | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    hubMarker.current?.remove();
+    hubMarker.current = null;
+    if (!ready || !map || view !== 'district' || !selectedFeature) return;
+    const props = selectedFeature.properties;
+    if (!Number.isFinite(props.centerLat) || !Number.isFinite(props.centerLng)) return;
+    const el = document.createElement('span');
+    el.className = 'iss-hub';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.zIndex = '10';
+    el.innerHTML =
+      '<i class="iss-hub__ring"></i><i class="iss-hub__ring is-late"></i><span class="iss-hub__core"></span>';
+    hubMarker.current = new maplibregl.Marker({ element: el, subpixelPositioning: true })
+      .setLngLat([props.centerLng, props.centerLat])
+      .addTo(map);
+    return () => {
+      hubMarker.current?.remove();
+      hubMarker.current = null;
+    };
+  }, [ready, view, selectedFeature]);
 
   // Qo'shni hudud yorliqlari — faqat viloyat ko'rinishida.
   useEffect(() => {
@@ -1209,7 +1418,9 @@ export default function MapCanvas({
     const map = mapRef.current;
     if (!points) return;
     const previous = lastStatus.current;
-    lastStatus.current = new Map(points.map((point) => [point.id, point.status]));
+    lastStatus.current = new Map(
+      points.map((point) => [point.id, point.status]),
+    );
     if (!ready || !map || !previous || reducedMotion) return;
     const bounds = map.getBounds();
     let budget = 12;
@@ -1282,7 +1493,10 @@ export default function MapCanvas({
 
       {/* Chetlardagi yumshoq vinyetka — xarita kartaga «kesilgan» emas,
           uning ichida joylashgandek ko'rinadi. Bosishni to'smaydi. */}
-      <div aria-hidden className="iss-map-vignette pointer-events-none absolute inset-0 z-[2]" />
+      <div
+        aria-hidden
+        className="iss-map-vignette pointer-events-none absolute inset-0 z-[2]"
+      />
 
       {unsupported ? <WebGlFallback /> : null}
 
@@ -1387,7 +1601,9 @@ function MapControls({
          uning kengligiga cho'zilib ketardi. */
       className="absolute top-3 left-3 z-[5] flex flex-col items-start gap-1.5"
     >
-      <div className={cn('flex flex-col overflow-hidden rounded-[10px]', GLASS)}>
+      <div
+        className={cn('flex flex-col overflow-hidden rounded-[10px]', GLASS)}
+      >
         <button
           type="button"
           aria-label="Kattalashtirish"
@@ -1409,8 +1625,14 @@ function MapControls({
 
       <ChromeButton
         active={showBasemap}
-        label={showBasemap ? 'Fon xaritasini o‘chirish' : 'Fon xaritasini yoqish'}
-        title={showBasemap ? 'Fon xaritasini o‘chirish (toza ko‘rinish)' : 'Yo‘llar va aholi punktlarini ko‘rsatish'}
+        label={
+          showBasemap ? 'Fon xaritasini o‘chirish' : 'Fon xaritasini yoqish'
+        }
+        title={
+          showBasemap
+            ? 'Fon xaritasini o‘chirish (toza ko‘rinish)'
+            : 'Yo‘llar va aholi punktlarini ko‘rsatish'
+        }
         onClick={onToggleBasemap}
       >
         <Layers className="size-4" />
@@ -1419,7 +1641,11 @@ function MapControls({
       <ChromeButton
         active={threeD}
         label={threeD ? '2D ko‘rinish' : '3D ko‘rinish'}
-        title={threeD ? 'Tekis ko‘rinishga qaytish' : '3D: issiqlik ustunlari (balandlik — harorat)'}
+        title={
+          threeD
+            ? 'Tekis ko‘rinishga qaytish'
+            : '3D: issiqlik ustunlari (balandlik — harorat)'
+        }
         onClick={onToggleThreeD}
       >
         <Box className="size-4" />
@@ -1430,7 +1656,11 @@ function MapControls({
         title={fullscreen ? 'Oddiy ko‘rinish (Esc)' : 'To‘liq ekran'}
         onClick={onToggleFullscreen}
       >
-        {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+        {fullscreen ? (
+          <Minimize2 className="size-4" />
+        ) : (
+          <Maximize2 className="size-4" />
+        )}
       </ChromeButton>
 
       {/* ⚠️ Tuman ko'rinishida tugma YORLIQLI: xarita boshqa masshtabda va
@@ -1470,7 +1700,10 @@ function ModeSwitch({
       data-map-chrome="modes"
       role="radiogroup"
       aria-label="Xarita rejimi"
-      className={cn('absolute top-3 right-3 z-[5] flex gap-0.5 rounded-[11px] p-[3px]', GLASS)}
+      className={cn(
+        'absolute top-3 right-3 z-[5] flex gap-0.5 rounded-[11px] p-[3px]',
+        GLASS,
+      )}
     >
       {options.map((option) => {
         const active = option.value === mode;
@@ -1492,7 +1725,9 @@ function ModeSwitch({
               aria-hidden
               className={cn(
                 'size-2 rounded-full',
-                option.value === 'thermal' ? 'iss-thermal-dot' : 'iss-status-dot',
+                option.value === 'thermal'
+                  ? 'iss-thermal-dot'
+                  : 'iss-status-dot',
               )}
             />
             {option.label}
@@ -1526,7 +1761,12 @@ function DistrictPanel({ props }: { props: DistrictStats }) {
         {props.name}
       </p>
       <div className="mt-3 flex items-center gap-3">
-        <StatusRing segments={segments} size={88} thickness={7} title="Holatlar taqsimoti">
+        <StatusRing
+          segments={segments}
+          size={88}
+          thickness={7}
+          title="Holatlar taqsimoti"
+        >
           <span className="font-display text-[20px] leading-none font-[760] text-strong tabular-nums [font-stretch:108%]">
             {props.total === 0 ? '—' : `${props.workingPercent}%`}
           </span>
@@ -1536,12 +1776,23 @@ function DistrictPanel({ props }: { props: DistrictStats }) {
         </StatusRing>
         <ul className="flex min-w-0 flex-1 flex-col gap-1">
           {STATUS_ORDER.map((status) => (
-            <li key={status} className="flex items-center justify-between gap-2 text-micro">
+            <li
+              key={status}
+              className="flex items-center justify-between gap-2 text-micro"
+            >
               <span className="flex min-w-0 items-center gap-1.5 text-muted">
-                <span className="size-1.5 shrink-0 rounded-full" style={{ background: BOILER_STATUS[status].hex }} />
+                <span
+                  className="size-1.5 shrink-0 rounded-full"
+                  style={{ background: BOILER_STATUS[status].hex }}
+                />
                 <span className="truncate">{BOILER_STATUS[status].short}</span>
               </span>
-              <span className={cn('font-semibold tabular-nums', props[status] === 0 ? 'text-faint' : 'text-strong')}>
+              <span
+                className={cn(
+                  'font-semibold tabular-nums',
+                  props[status] === 0 ? 'text-faint' : 'text-strong',
+                )}
+              >
                 {formatNumber(props[status])}
               </span>
             </li>
@@ -1554,18 +1805,35 @@ function DistrictPanel({ props }: { props: DistrictStats }) {
         <PanelFigure
           label="O‘rtacha"
           value={formatTemperature(props.avgTemperature)}
-          color={props.avgTemperature === null ? undefined : thermalHex(props.avgTemperature)}
+          color={
+            props.avgTemperature === null
+              ? undefined
+              : thermalHex(props.avgTemperature)
+          }
         />
       </div>
     </aside>
   );
 }
 
-function PanelFigure({ label, value, color }: { label: string; value: string; color?: string }) {
+function PanelFigure({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: string;
+  color?: string;
+}) {
   return (
     <div className="min-w-0">
-      <p className="truncate text-[9.5px] font-semibold tracking-[0.06em] text-faint uppercase">{label}</p>
-      <p className="truncate font-display text-[13.5px] font-[720] text-strong tabular-nums [font-stretch:104%]" style={color ? { color } : undefined}>
+      <p className="truncate text-[9.5px] font-semibold tracking-[0.06em] text-faint uppercase">
+        {label}
+      </p>
+      <p
+        className="truncate font-display text-[13.5px] font-[720] text-strong tabular-nums [font-stretch:104%]"
+        style={color ? { color } : undefined}
+      >
         {value}
       </p>
     </div>
@@ -1594,7 +1862,8 @@ function MapLegend({
 }) {
   const span = THERMAL_STOPS[THERMAL_STOPS.length - 1][0] - THERMAL_STOPS[0][0];
   const gradient = `linear-gradient(90deg, ${THERMAL_STOPS.map(
-    ([t, c]) => `${c} ${(((t - THERMAL_STOPS[0][0]) / span) * 100).toFixed(1)}%`,
+    ([t, c]) =>
+      `${c} ${(((t - THERMAL_STOPS[0][0]) / span) * 100).toFixed(1)}%`,
   ).join(', ')})`;
   /*
    * ⚠️ TOR XARITADA (telefon) — faqat eng zarur: holat ranglari yoki harorat
@@ -1623,7 +1892,10 @@ function MapLegend({
         ) : (
           <span className="flex items-center gap-1.5 font-mono text-[9px] font-semibold text-faint">
             15°
-            <span className="block h-1.5 w-24 rounded-full" style={{ background: gradient }} />
+            <span
+              className="block h-1.5 w-24 rounded-full"
+              style={{ background: gradient }}
+            />
             75°+
           </span>
         )}
@@ -1655,7 +1927,9 @@ function MapLegend({
             <LegendItem>
               <span
                 className="size-2.5 shrink-0 rounded-full"
-                style={{ boxShadow: `inset 0 0 0 1.6px ${ROOM_CONDITION.cold.hex}` }}
+                style={{
+                  boxShadow: `inset 0 0 0 1.6px ${ROOM_CONDITION.cold.hex}`,
+                }}
               />
               Sovuq xona
             </LegendItem>
@@ -1701,7 +1975,10 @@ function MapLegend({
       {threeD && mode === 'status' ? (
         <LegendGroup title="3D ustun">
           <LegendItem>
-            <span className="block h-2 w-12 rounded-full" style={{ background: gradient }} />
+            <span
+              className="block h-2 w-12 rounded-full"
+              style={{ background: gradient }}
+            />
             balandligi va rangi — harorat
           </LegendItem>
         </LegendGroup>
@@ -1710,7 +1987,13 @@ function MapLegend({
   );
 }
 
-function LegendGroup({ title, children }: { title: string; children: ReactNode }) {
+function LegendGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       <LegendTitle>{title}</LegendTitle>
@@ -1739,11 +2022,14 @@ function WebGlFallback() {
   return (
     <div className="absolute inset-0 z-[6] grid place-items-center p-6 text-center">
       <div className="max-w-sm rounded-xl bg-[var(--surface)] p-5 shadow-[var(--shadow-card)]">
-        <p className="font-display text-[15px] font-[720] text-strong">Xarita ochilmadi</p>
+        <p className="font-display text-[15px] font-[720] text-strong">
+          Xarita ochilmadi
+        </p>
         <p className="mt-1.5 text-meta text-muted">
-          Brauzeringizda WebGL (grafik tezlatgich) o‘chirilgan yoki qo‘llab-quvvatlanmaydi.
-          Brauzerni yangilang yoki sozlamalarda «Hardware acceleration» ni yoqing.
-          Tumanlar jadvali sahifada ishlashda davom etadi.
+          Brauzeringizda WebGL (grafik tezlatgich) o‘chirilgan yoki
+          qo‘llab-quvvatlanmaydi. Brauzerni yangilang yoki sozlamalarda
+          «Hardware acceleration» ni yoqing. Tumanlar jadvali sahifada ishlashda
+          davom etadi.
         </p>
       </div>
     </div>

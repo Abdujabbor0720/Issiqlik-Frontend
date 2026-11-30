@@ -102,7 +102,9 @@ export function updateDistrictBadge(
   if (!disc || !svg || !track || !group || !num || !name) return;
 
   const working =
-    props.total === 0 ? 'qozonxona yo‘q' : `${props.workingPercent}% ishlayapti`;
+    props.total === 0
+      ? 'qozonxona yo‘q'
+      : `${props.workingPercent}% ishlayapti`;
   disc.style.width = `${size}px`;
   disc.style.height = `${size}px`;
   disc.setAttribute(
@@ -140,7 +142,10 @@ export function updateDistrictBadge(
     arc.setAttribute('cy', String(c0));
     arc.setAttribute('r', r.toFixed(2));
     arc.setAttribute('stroke-width', String(stroke));
-    arc.setAttribute('stroke-dasharray', `${dash.toFixed(2)} ${(c - dash).toFixed(2)}`);
+    arc.setAttribute(
+      'stroke-dasharray',
+      `${dash.toFixed(2)} ${(c - dash).toFixed(2)}`,
+    );
     arc.setAttribute('stroke-dashoffset', (-offset).toFixed(2));
     offset += len;
   }
@@ -169,15 +174,23 @@ function pinTemperatureText(point: BoilerPoint): string {
 
 function pinAriaLabel(point: BoilerPoint): string {
   return `${boilerName(point.organizationName, point.lotNumber)} — ${BOILER_STATUS[point.status].label}, ${
-    point.temperature === null ? 'harorat yo‘q' : formatTemperature(point.temperature)
+    point.temperature === null
+      ? 'harorat yo‘q'
+      : formatTemperature(point.temperature)
   }`;
 }
 
-export function updatePinTemperature(el: HTMLElement, point: BoilerPoint): void {
+export function updatePinTemperature(
+  el: HTMLElement,
+  point: BoilerPoint,
+): void {
   const chip = el.querySelector<HTMLElement>('.iss-pin__temp');
   const text = pinTemperatureText(point);
   if (chip && chip.textContent !== text) chip.textContent = text;
-  el.querySelector('.iss-pin__head')?.setAttribute('aria-label', pinAriaLabel(point));
+  el.querySelector('.iss-pin__head')?.setAttribute(
+    'aria-label',
+    pinAriaLabel(point),
+  );
 }
 
 /**
@@ -190,14 +203,21 @@ export function updatePinTemperature(el: HTMLElement, point: BoilerPoint): void 
  * ⚠️ Pin — `<button>`: klaviatura bilan Tab orqali yurib, Enter bilan
  * ochish mumkin. `<div>` bo'lsa, u ekran o'quvchi uchun umuman yo'q edi.
  */
-export function boilerPinElement(point: BoilerPoint, compact: boolean): HTMLElement {
+export function boilerPinElement(
+  point: BoilerPoint,
+  compact: boolean,
+): HTMLElement {
   const el = document.createElement('div');
   el.className = 'iss-pin';
   fillPin(el, point, compact);
   return el;
 }
 
-export function fillPin(el: HTMLElement, point: BoilerPoint, compact: boolean): void {
+export function fillPin(
+  el: HTMLElement,
+  point: BoilerPoint,
+  compact: boolean,
+): void {
   const meta = BOILER_STATUS[point.status];
   const cold = Boolean(point.rooms && point.rooms.cold > 0);
   const alarm = point.status === 'inactive';
@@ -208,13 +228,18 @@ export function fillPin(el: HTMLElement, point: BoilerPoint, compact: boolean): 
   el.classList.toggle('is-alarm', alarm);
   el.style.setProperty('--st', meta.hex);
   el.style.setProperty('--head', `${head}px`);
-  el.style.setProperty('--delay', `${(-stablePhase(point.id) * 2.6).toFixed(2)}s`);
+  el.style.setProperty(
+    '--delay',
+    `${(-stablePhase(point.id) * 2.6).toFixed(2)}s`,
+  );
 
   const temp = pinTemperatureText(point);
 
   el.innerHTML = `${alarm ? '<span class="iss-pin__sonar" aria-hidden="true"></span><span class="iss-pin__sonar is-late" aria-hidden="true"></span>' : ''}
     <button type="button" class="iss-pin__head" aria-label="${esc(pinAriaLabel(point))}">${boilerGlyphSvg(glyph, '#fff')}${
-      cold ? `<span class="iss-pin__cold" title="Sovuq xona bor">${SNOWFLAKE}</span>` : ''
+      cold
+        ? `<span class="iss-pin__cold" title="Sovuq xona bor">${SNOWFLAKE}</span>`
+        : ''
     }</button>
     <span class="iss-pin__tip" aria-hidden="true"></span>
     <span class="iss-pin__temp" aria-hidden="true">${esc(temp)}</span>`;
@@ -235,7 +260,10 @@ export function sonarElement(point: BoilerPoint): HTMLElement {
   el.className = 'iss-sonar';
   el.setAttribute('aria-hidden', 'true');
   el.style.setProperty('--st', BOILER_STATUS[point.status].hex);
-  el.style.setProperty('--delay', `${(-stablePhase(point.id) * 2.8).toFixed(2)}s`);
+  el.style.setProperty(
+    '--delay',
+    `${(-stablePhase(point.id) * 2.8).toFixed(2)}s`,
+  );
   el.innerHTML = '<i></i><i></i>';
   return el;
 }

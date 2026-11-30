@@ -418,10 +418,7 @@ function StatusTile({
       : delta > 0 === good
         ? 'text-ok-600 dark:text-ok-300'
         : 'text-danger-600 dark:text-danger-300';
-  const peak = Math.max(
-    10,
-    ...series.filter((v): v is number => v !== null),
-  );
+  const peak = Math.max(10, ...series.filter((v): v is number => v !== null));
 
   return (
     <Tile

@@ -345,7 +345,15 @@ export function dataLayers(s: LayerState): LayerSpecification[] {
           ['case', HOVER, 8, 5.4],
         ],
         'circle-stroke-color': t.dark ? '#0a121c' : '#ffffff',
-        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 7, 1, 11, 1.6],
+        'circle-stroke-width': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          7,
+          1,
+          11,
+          1.6,
+        ],
         'circle-pitch-alignment': 'map',
       },
     },
@@ -376,7 +384,10 @@ function remember(map: MaplibreMap, key: string, value: unknown): boolean {
  * qatlamni qayta hisoblaydi va o'zgarmagan rangni qayta yozish ham kadrni
  * qimmatlashtirardi.
  */
-export function syncLayers(map: MaplibreMap, specs: LayerSpecification[]): void {
+export function syncLayers(
+  map: MaplibreMap,
+  specs: LayerSpecification[],
+): void {
   for (const spec of specs) {
     if (!map.getLayer(spec.id)) {
       map.addLayer(spec);
@@ -412,10 +423,7 @@ export function syncLayers(map: MaplibreMap, specs: LayerSpecification[]): void 
     }
     const filter = (spec as { filter?: unknown }).filter ?? null;
     if (remember(map, `${spec.id}|f`, filter)) {
-      map.setFilter(
-        spec.id,
-        filter as Parameters<MaplibreMap['setFilter']>[1],
-      );
+      map.setFilter(spec.id, filter as Parameters<MaplibreMap['setFilter']>[1]);
     }
   }
 }

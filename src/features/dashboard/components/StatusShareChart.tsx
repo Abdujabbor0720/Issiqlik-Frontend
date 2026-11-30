@@ -67,7 +67,9 @@ export function StatusShareChart({
 
   return (
     <div
-      className={height === 'fill' ? 'flex h-full min-h-0 flex-1 flex-col' : undefined}
+      className={
+        height === 'fill' ? 'flex h-full min-h-0 flex-1 flex-col' : undefined
+      }
       style={height === 'fill' ? undefined : { height }}
     >
       <div

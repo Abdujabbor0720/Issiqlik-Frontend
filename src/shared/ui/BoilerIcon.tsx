@@ -21,8 +21,7 @@ export const BOILER_GLYPH_PATHS = {
   /** Korpus — alanga va displey chizig'i KESIB olingan (`evenodd`). */
   body: 'M8 2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm4.1 2.6c.1 1.05.68 1.78 1.36 2.5.7.74 1.29 1.5 1.29 2.62a2.75 2.75 0 0 1-5.5 0c0-.86.36-1.55.9-2.15.07.62.42 1.05.95 1.2-.2-1.47.33-2.9 1-4.17ZM10 14.5h4V16h-4z',
   /** Quvurlar — korpus ostidan chapga va o'ngga. */
-  pipes:
-    'M9 18h2v2a2 2 0 0 1-2 2H6v-2h3v-2Zm4 0h2v2h3v2h-3a2 2 0 0 1-2-2v-2Z',
+  pipes: 'M9 18h2v2a2 2 0 0 1-2 2H6v-2h3v-2Zm4 0h2v2h3v2h-3a2 2 0 0 1-2-2v-2Z',
 } as const;
 
 /** HTML satri uchun (MapLibre markerlari React'siz chiziladi). */

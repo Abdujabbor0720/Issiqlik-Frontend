@@ -1,4 +1,11 @@
-import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import {
+  Component,
+  lazy,
+  Suspense,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { DistrictGeoJson } from '@/shared/api/types';
 import { cn } from '@/shared/utils/cn';
 import type { DistrictMapProps } from './MapCanvas';
@@ -43,7 +50,9 @@ export function DistrictMap(props: Props) {
       className={className}
     >
       <Suspense
-        fallback={<MapSkeleton heightClass={heightClass} className={className} />}
+        fallback={
+          <MapSkeleton heightClass={heightClass} className={className} />
+        }
       >
         <MapCanvas {...props} geojson={geojson} />
       </Suspense>

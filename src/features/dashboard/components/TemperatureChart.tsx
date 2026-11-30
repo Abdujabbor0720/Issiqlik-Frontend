@@ -108,7 +108,9 @@ export function TemperatureChart({
 
   return (
     <div
-      className={height === 'fill' ? 'flex h-full min-h-0 flex-1 flex-col' : undefined}
+      className={
+        height === 'fill' ? 'flex h-full min-h-0 flex-1 flex-col' : undefined
+      }
       style={height === 'fill' ? undefined : { height }}
     >
       {/* AFSONA — chiziq, maydon va me'yor nima ekanini so'z bilan aytadi. */}

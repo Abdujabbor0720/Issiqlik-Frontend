@@ -488,7 +488,10 @@ export function basemapLayers(t: MapTheme): LayerSpecification[] {
  * BOSHLANG'ICH USLUB — fon va manba. Bizning ma'lumot qatlamlari (tumanlar,
  * kotyollar) uslub yuklangach `layers.ts` orqali QO'SHILADI.
  */
-export function buildStyle(t: MapTheme, showBasemap: boolean): StyleSpecification {
+export function buildStyle(
+  t: MapTheme,
+  showBasemap: boolean,
+): StyleSpecification {
   const visibility = showBasemap ? 'visible' : 'none';
   return {
     version: 8,

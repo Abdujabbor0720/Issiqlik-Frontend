@@ -72,7 +72,10 @@ export function Sparkline({
   const geometry = useMemo(() => {
     const points = values
       .map((value, index) => ({ value, index }))
-      .filter((p): p is { value: number; index: number } => p.value !== null && Number.isFinite(p.value));
+      .filter(
+        (p): p is { value: number; index: number } =>
+          p.value !== null && Number.isFinite(p.value),
+      );
     if (points.length < 2) return null;
     let lo = domain ? domain[0] : Math.min(...points.map((p) => p.value));
     let hi = domain ? domain[1] : Math.max(...points.map((p) => p.value));
@@ -86,7 +89,9 @@ export function Sparkline({
     const last = values.length - 1 || 1;
     const xs = points.map((p) => (p.index / last) * 100);
     // 2 px ichki chekka — chiziq yuqori/pastki chetda kesilmasin.
-    const ys = points.map((p) => 2 + (1 - (p.value - lo) / (hi - lo)) * (height - 4));
+    const ys = points.map(
+      (p) => 2 + (1 - (p.value - lo) / (hi - lo)) * (height - 4),
+    );
     const line = monotonePath(xs, ys);
     const area = `${line}L${xs[xs.length - 1].toFixed(2)},${height}L${xs[0].toFixed(2)},${height}Z`;
     return {
