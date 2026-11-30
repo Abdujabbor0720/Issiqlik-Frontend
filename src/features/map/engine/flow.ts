@@ -16,6 +16,11 @@ import { hexToRgb, stablePhase } from './geometry';
  * xaritadan «orqada qolmaydi». Xarita tinch turganda o'z sikli (≈45 fps)
  * faqat impulslarni yurgizadi.
  *
+ * ⚠️ USLUB — «optik tola»: kabel bo'ylab dumi ingichkalashib so'nadigan
+ * yorug' CHIZIQ-impuls yuradi va markazga «singib» ketadi. Yaltiroq nuqtalar,
+ * nur halqalari va oq yadrolar YO'Q — ular (eski versiyada) bolalarcha
+ * «munchoq» bo'lib ko'rinardi (foydalanuvchi e'tirozi, 2026-11-30).
+ *
  * ⚠️ BEZAK EMAS — MA'LUMOT: impuls tezligi holatga bog'liq (faol tez,
  * ishlamayotgan sekin), aloqasi yo'q kotyolda OQIM YO'Q — chiziq uzuq-uzuq
  * va jim. «Hamma joyda bir xil oqim» ishlamayotgan qozonxonani ham
@@ -56,13 +61,11 @@ export interface FlowData {
 
 /** Impuls tezligi, px/s — ekranda bir xil, zoomga bog'liq emas. */
 const SPEED: Record<BoilerStatus, number> = {
-  active: 44,
-  medium: 31,
-  inactive: 16,
+  active: 40,
+  medium: 28,
+  inactive: 15,
   offline: 0,
 };
-
-const TAIL = 4;
 
 type Curve = {
   flow: FlowItem;
@@ -266,7 +269,7 @@ export class FlowOverlay {
       }
       /* Egrilik — hammasi BIR tomonga (soat yo'nalishida): markaz atrofida
          yumshoq «girdob», tikanli kirpi emas. */
-      const bend = Math.min(90, Math.max(6, len * 0.16));
+      const bend = Math.min(60, Math.max(4, len * 0.1));
       const nx = -dy / len;
       const ny = dx / len;
       const qx = (x0 + hub.x) / 2 + nx * bend;
@@ -326,91 +329,83 @@ export class FlowOverlay {
         continue;
       }
       const rgb = this.rgb(key);
-      // Yumshoq «nur» — faqat tuman ko'rinishida (viloyatda shovqin bo'lardi).
-      if (district) {
-        ctx.strokeStyle = `rgba(${rgb},${dark ? 0.12 : 0.08})`;
-        ctx.lineWidth = 5;
-        ctx.stroke();
-      }
       ctx.strokeStyle = `rgba(${rgb},${
-        district ? (dark ? 0.55 : 0.5) : dark ? 0.44 : 0.42
+        district ? (dark ? 0.42 : 0.4) : dark ? 0.34 : 0.32
       })`;
-      ctx.lineWidth = district ? 1.4 : 1.05;
+      ctx.lineWidth = district ? 1.2 : 0.9;
       ctx.stroke();
     }
 
     if (reducedMotion) return;
 
-    // 2) IMPULSLAR — markazga oqadigan yorug' nuqtalar.
-    const head = district ? 2.6 : 1.9;
-    const spacing = district ? 5.5 : 4.2;
-    const tail = this.quality === 0 ? 1 : this.quality === 1 ? 2 : TAIL;
-    /* Har rang × dum pog'onasi uchun bitta yo'l: 200 kotyol × 3 impuls ×
-       5 nuqta — bir necha o'nlab chizish buyrug'i, minglab emas. */
+    /*
+     * 2) IMPULSLAR — dumi ingichkalashib so'nadigan yorug' chiziq. Impuls
+     * `segs` bo'lakka bo'linadi: dumdan boshga qarab shaffoflik va qalinlik
+     * ortadi. Har rang × bo'lak uchun BITTA yo'l — 200 kabelda ham bir necha
+     * o'nlab chizish buyrug'i. Bosh markazga yetganda to'xtaydi, dum esa
+     * yetib kelib, impuls markazga «singib» ketadi.
+     */
+    const streak = district ? 34 : 20;
+    const segs = this.quality === 0 ? 4 : this.quality === 1 ? 6 : 9;
     const buckets = new Map<string, Path2D[]>();
-    const glows = new Map<string, Path2D>();
-    const cores = new Path2D();
+    const point = (c: Curve, s: number): [number, number] => {
+      const t = Math.max(0, Math.min(1, s / c.length));
+      const u = 1 - t;
+      return [
+        u * u * c.x0 + 2 * u * t * c.cx + t * t * c.x1,
+        u * u * c.y0 + 2 * u * t * c.cy + t * t * c.y1,
+      ];
+    };
 
     for (const c of curves) {
       const speed = SPEED[c.flow.status];
-      if (speed <= 0 || c.length < 8) continue;
-      const count = Math.max(
-        1,
-        Math.min(4, Math.round(c.length / (district ? 120 : 90))),
-      );
+      if (speed <= 0 || c.length < 12) continue;
+      const count = c.length > (district ? 260 : 180) ? 2 : 1;
       const phase = stablePhase(c.flow.id);
+      // Yo'l = kabel + impuls uzunligi: bosh to'xtagach dum ham yetib keladi.
+      const travel = c.length + streak;
       let paths = buckets.get(c.flow.color);
       if (!paths) {
-        paths = Array.from({ length: TAIL + 1 }, () => new Path2D());
+        paths = Array.from({ length: segs }, () => new Path2D());
         buckets.set(c.flow.color, paths);
-      }
-      let glow = glows.get(c.flow.color);
-      if (!glow) {
-        glow = new Path2D();
-        glows.set(c.flow.color, glow);
       }
       for (let k = 0; k < count; k += 1) {
         const prog =
-          ((((this.clock * speed) / c.length + phase + k / count) % 1) + 1) %
-          1;
-        for (let j = tail; j >= 0; j -= 1) {
-          const t = prog - (j * spacing) / c.length;
-          if (t < 0) continue;
-          const u = 1 - t;
-          const x = u * u * c.x0 + 2 * u * t * c.cx + t * t * c.x1;
-          const y = u * u * c.y0 + 2 * u * t * c.cy + t * t * c.y1;
-          const r = head * (1 - j * 0.16);
-          paths[j].moveTo(x + r, y);
-          paths[j].arc(x, y, r, 0, Math.PI * 2);
-          if (j === 0) {
-            const g = head * 2.8;
-            glow.moveTo(x + g, y);
-            glow.arc(x, y, g, 0, Math.PI * 2);
-            if (district) {
-              const w = head * 0.42;
-              cores.moveTo(x + w, y);
-              cores.arc(x, y, w, 0, Math.PI * 2);
-            }
-          }
+          ((((this.clock * speed) / travel + phase + k / count) % 1) + 1) % 1;
+        const raw = prog * travel;
+        const headS = Math.min(c.length, raw);
+        const tailS = Math.max(0, raw - streak);
+        if (headS - tailS < 1) continue;
+        for (let i = 0; i < segs; i += 1) {
+          const a = tailS + ((headS - tailS) * i) / segs;
+          const b = tailS + ((headS - tailS) * (i + 1)) / segs;
+          const [ax, ay] = point(c, a);
+          const [bx, by] = point(c, b);
+          paths[i].moveTo(ax, ay);
+          paths[i].lineTo(bx, by);
         }
       }
     }
 
-    const alphas = [1, 0.62, 0.4, 0.24, 0.12];
-    for (const [color, glow] of glows) {
-      ctx.fillStyle = `rgba(${this.rgb(color)},${dark ? 0.24 : 0.16})`;
-      ctx.fill(glow);
-    }
+    ctx.lineCap = 'round';
+    const w0 = district ? 0.7 : 0.5;
+    const w1 = district ? 2.6 : 1.7;
     for (const [color, paths] of buckets) {
       const rgb = this.rgb(color);
-      for (let j = paths.length - 1; j >= 0; j -= 1) {
-        ctx.fillStyle = `rgba(${rgb},${alphas[j]})`;
-        ctx.fill(paths[j]);
+      /* Bosh — rangning yorug'roq tusi (oqqa 35% aralash): «yorug'lik»
+         hissi, lekin rang (holat) yo'qolmaydi. */
+      const [r, g, b] = rgb.split(',').map(Number);
+      const lit = `${Math.round(r + (255 - r) * 0.35)},${Math.round(
+        g + (255 - g) * 0.35,
+      )},${Math.round(b + (255 - b) * 0.35)}`;
+      for (let i = 0; i < paths.length; i += 1) {
+        const k = (i + 1) / paths.length;
+        ctx.strokeStyle = `rgba(${i === paths.length - 1 ? lit : rgb},${(
+          k ** 1.5
+        ).toFixed(3)})`;
+        ctx.lineWidth = w0 + (w1 - w0) * k;
+        ctx.stroke(paths[i]);
       }
-    }
-    if (district) {
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.fill(cores);
     }
   }
 }

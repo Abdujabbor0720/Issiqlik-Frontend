@@ -221,8 +221,8 @@ export function fillPin(
   const meta = BOILER_STATUS[point.status];
   const cold = Boolean(point.rooms && point.rooms.cold > 0);
   const alarm = point.status === 'inactive';
-  const head = compact ? 26 : 32;
-  const glyph = compact ? 16 : 20;
+  const head = compact ? 28 : 34;
+  const glyph = compact ? 20 : 24;
   el.dataset.status = point.status;
   el.classList.toggle('is-cold', cold);
   el.classList.toggle('is-alarm', alarm);

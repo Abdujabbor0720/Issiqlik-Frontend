@@ -95,9 +95,6 @@ const NEIGHBOURS: Array<{ label: string; at: [number, number] }> = [
   { label: 'Qirg‘iziston', at: [72.98, 40.36] },
 ];
 
-/** Tuman markazidagi tugun radiusi, px — kabellar shu chetda tugaydi. */
-const HUB_RADIUS = 13;
-
 /** Tor xarita (telefon) — belgilar kichikroq, tuman paneli yashiriladi. */
 const COMPACT_WIDTH = 640;
 
@@ -988,7 +985,7 @@ export default function MapCanvas({
   const layoutPins = useCallback(() => {
     const map = mapRef.current;
     if (!map || pins.current.size === 0) return;
-    const head = compact ? 26 : 32;
+    const head = compact ? 28 : 34;
     const r = head + 7;
     const d = r * 0.74;
     const candidates: Array<[number, number]> = [
@@ -1020,6 +1017,16 @@ export default function MapCanvas({
           a.point.id.localeCompare(b.point.id),
       );
     const heads: Array<[number, number, number, number]> = [];
+    /* ⚠️ Markaz belgisi — BAND joy: unga yaqin pin uning ustiga tushib,
+       tuman sonini va halqasini yopib qo'yardi. Pin undan chetga suriladi. */
+    const hubProps = latest.current.selectedId
+      ? latest.current.districtsById.get(latest.current.selectedId)
+      : undefined;
+    if (hubProps && Number.isFinite(hubProps.centerLat)) {
+      const c = map.project([hubProps.centerLng, hubProps.centerLat]);
+      const r = districtBadgeSize(hubProps.total, compact) / 2 + 4;
+      heads.push([c.x - r, c.y - r, c.x + r, c.y + r]);
+    }
     const placed: Array<{ entry: MarkerEntry; x: number; top: number }> = [];
     const overlaps = (
       a: [number, number, number, number],
@@ -1225,7 +1232,7 @@ export default function MapCanvas({
             `pin:${id}:${current.status}:${current.temperature}`,
             [current.lng, current.lat],
             () => boilerCardHtml(current),
-            [shift[0], shift[1] - (compactRef.current ? 40 : 48)],
+            [shift[0], shift[1] - (compactRef.current ? 42 : 50)],
           );
         };
         const leave = (): void => {
@@ -1328,7 +1335,8 @@ export default function MapCanvas({
         id: selectedFeature.properties.districtId,
         lng: selectedFeature.properties.centerLng,
         lat: selectedFeature.properties.centerLat,
-        radius: HUB_RADIUS,
+        radius:
+          districtBadgeSize(selectedFeature.properties.total, compact) / 2 + 1,
       });
     } else if (!district) {
       for (const feature of geojson.features) {
@@ -1370,7 +1378,12 @@ export default function MapCanvas({
     });
   }, [ready, points, geojson, view, selectedId, selectedFeature, mode, dark, reducedMotion, threeD, compact]);
 
-  /* Tuman ko'rinishida markaz — kabellar yig'iladigan TUGUN. */
+  /*
+   * Tuman ko'rinishida markaz — kabellar yig'iladigan TUGUN. ⚠️ Viloyat
+   * ko'rinishidagi tuman belgisining AYNI o'zi (holat halqasi + son): ikki
+   * ko'rinishda bitta «til». Ilgari alohida ko'k shar edi va u o'yinchoq
+   * bo'lib ko'rinardi. Bosilmaydi — tuman allaqachon ochiq.
+   */
   const hubMarker = useRef<maplibregl.Marker | null>(null);
   useEffect(() => {
     const map = mapRef.current;
@@ -1379,20 +1392,26 @@ export default function MapCanvas({
     if (!ready || !map || view !== 'district' || !selectedFeature) return;
     const props = selectedFeature.properties;
     if (!Number.isFinite(props.centerLat) || !Number.isFinite(props.centerLng)) return;
-    const el = document.createElement('span');
-    el.className = 'iss-hub';
-    el.setAttribute('aria-hidden', 'true');
-    el.style.zIndex = '10';
-    el.innerHTML =
-      '<i class="iss-hub__ring"></i><i class="iss-hub__ring is-late"></i><span class="iss-hub__core"></span>';
-    hubMarker.current = new maplibregl.Marker({ element: el, subpixelPositioning: true })
+    const size = districtBadgeSize(props.total, compact);
+    const el = districtBadgeElement();
+    updateDistrictBadge(el, props, size);
+    el.classList.add('is-hub');
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', `${props.name} — markaz`);
+    el.style.zIndex = '15';
+    hubMarker.current = new maplibregl.Marker({
+      element: el,
+      anchor: 'top',
+      offset: [0, -size / 2],
+      subpixelPositioning: true,
+    })
       .setLngLat([props.centerLng, props.centerLat])
       .addTo(map);
     return () => {
       hubMarker.current?.remove();
       hubMarker.current = null;
     };
-  }, [ready, view, selectedFeature]);
+  }, [ready, view, selectedFeature, compact]);
 
   // Qo'shni hudud yorliqlari — faqat viloyat ko'rinishida.
   useEffect(() => {

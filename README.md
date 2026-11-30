@@ -149,14 +149,15 @@ Kod: `src/features/map/` — `MapCanvas.tsx` (komponent), `engine/style.ts`
 - **Rejimlar:** «Holat» (kotyol toifasi ranglari) va «Harorat» (termal
   shkala — `shared/constants/thermal.ts`, dashboard bilan AYNI).
   **3D** — qiya kamera va issiqlik ustunlari (balandligi va rangi — harorat).
-- **Oqim (`engine/flow.ts`):** har kotyoldan tuman markaziga egri «kabel»
-  va unda markazga doimiy oqadigan impulslar. Tezligi holatga bog'liq (faol —
+- **Oqim (`engine/flow.ts`):** har kotyoldan tuman markaziga ingichka «kabel»
+  va unda markazga doimiy oqadigan, dumi so'nadigan yorug' chiziq-impulslar
+  («optik tola» uslubi, nuqta/munchoqsiz). Tezligi holatga bog'liq (faol —
   tez, ishlamayotgan — sekin), aloqasi yo'q kotyolda oqim YO'Q (uzuq chiziq).
   Yengil canvas: xarita kadri bilan sinxron, ko'rinmasa to'xtaydi.
 - **Boshqa animatsiyalar:** «ishlamayapti» kotyolda sonar, holati shu
   daqiqada o'zgargan kotyolda bir martalik to'lqin, kamera parvozi (CSS).
-- **Kotyol belgisi** — `shared/ui/BoilerIcon.tsx` (Pictogrammers MDI
-  `water-boiler`, Apache-2.0, alanga oynasi qo'shilgan). Menyu, KPI va
+- **Kotyol belgisi** — `shared/ui/BoilerIcon.tsx` (o'zimizning chizma: mo'rili
+  pol qozoni, korpusda ikki qavatli alanga, oyoqchalar). Menyu, KPI va
   xarita pini — bitta manba.
 
 ⚠️ **Atributsiya olib tashlanmaydi** (ODbL): MapLibre uni TileJSON'dan
