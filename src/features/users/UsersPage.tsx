@@ -54,6 +54,12 @@ import { cn } from '@/shared/utils/cn';
 import { formatRelativeUz } from '@/shared/utils/date';
 import { formatNumber, initials, orDash } from '@/shared/utils/format';
 import { useAuthStore } from '@/store/auth.store';
+import {
+  formatTelegramPhone,
+  TelegramBadge,
+  TelegramFields,
+  telegramPayload,
+} from '../telegram/TelegramFields';
 
 /* ⚠️ Rol yorlig'i ham HALQA (`ring-inset`) bilan: qorong'i rejimda och
    fon yo'qoladi va chegarasiz yorliq matnga qo'shilib ketardi. */
@@ -309,6 +315,11 @@ export function UsersPage() {
                             Faolsiz
                           </Badge>
                         )}
+                        {user.telegram ? (
+                          <div className="mt-1">
+                            <TelegramBadge link={user.telegram} />
+                          </div>
+                        ) : null}
                       </Td>
 
                       <Td align="right">
@@ -438,9 +449,12 @@ function UserFormModal({
     email: '',
     phone: '',
     position: '',
+    telegramPhone: '',
+    telegramUsername: '',
     isActive: true,
   });
   const [error, setError] = useState<string | null>(null);
+  const can = useAuthStore((state) => state.can);
 
   const isEdit = Boolean(user);
 
@@ -456,6 +470,10 @@ function UserFormModal({
       email: user?.email ?? '',
       phone: user?.phone ?? '',
       position: user?.position ?? '',
+      telegramPhone: formatTelegramPhone(user?.telegramPhone),
+      telegramUsername: user?.telegramUsername
+        ? `@${user.telegramUsername}`
+        : '',
       isActive: user?.isActive ?? true,
     });
     setError(null);
@@ -493,6 +511,8 @@ function UserFormModal({
         email: form.email.trim() || undefined,
         phone: form.phone.trim() || undefined,
         position: form.position.trim() || undefined,
+        // ⚠️ Ixtiyoriy: bo'sh — `null` (tozalanadi / kiritilmagan).
+        ...telegramPayload(form),
       };
 
       if (user) {
@@ -714,6 +734,21 @@ function UserFormModal({
             />
           )}
         </Field>
+
+        <TelegramFields
+          phone={form.telegramPhone}
+          username={form.telegramUsername}
+          onPhone={(value) => set('telegramPhone', value)}
+          onUsername={(value) => set('telegramUsername', value)}
+          servicePhone={form.phone}
+          link={user?.telegram ?? null}
+          subject={
+            user
+              ? { kind: 'user', id: user.id, name: user.fullName }
+              : undefined
+          }
+          canUnlink={can('users.update')}
+        />
 
         {error ? (
           <p

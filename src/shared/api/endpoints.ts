@@ -104,6 +104,11 @@ export const API = {
     districtResponsibles: '/users/district-responsibles',
     one: (id: string) => `/users/${id}`,
     resetPassword: (id: string) => `/users/${id}/reset-password`,
+    telegram: (id: string) => `/users/${id}/telegram`,
+  },
+  /** Telegram bot holati (forma ko'rsatmasi uchun). */
+  telegram: {
+    status: '/telegram/status',
   },
   /**
    * XAVF — nazorat hodisalari.
@@ -136,6 +141,7 @@ export const API = {
     one: (id: string) => `/responsibles/${id}`,
     assignments: (id: string) => `/responsibles/${id}/assignments`,
     assignment: (id: string) => `/responsibles/assignments/${id}`,
+    telegram: (id: string) => `/responsibles/${id}/telegram`,
   },
   monitoring: {
     schedules: '/monitoring/schedules',
@@ -227,6 +233,7 @@ export const qk = {
     ['catalog', kind, params] as const,
   users: (params: unknown) => ['users', params] as const,
   responsibles: ['responsibles'] as const,
+  telegramStatus: ['telegram', 'status'] as const,
   settings: ['settings'] as const,
   rooms: (boilerId: string) => ['rooms', boilerId] as const,
   roomHistory: (boilerId: string, hours: number) =>

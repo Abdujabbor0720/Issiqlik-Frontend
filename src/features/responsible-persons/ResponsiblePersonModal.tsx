@@ -18,6 +18,11 @@ import {
   Textarea,
 } from '@/shared/ui';
 import { useAuthStore } from '@/store/auth.store';
+import {
+  formatTelegramPhone,
+  TelegramFields,
+  telegramPayload,
+} from '../telegram/TelegramFields';
 
 const EMPTY = {
   fullName: '',
@@ -28,6 +33,8 @@ const EMPTY = {
   districtId: '',
   userId: '',
   note: '',
+  telegramPhone: '',
+  telegramUsername: '',
   isActive: true,
 };
 
@@ -71,6 +78,14 @@ export function ResponsiblePersonModal({
             districtId: person.district?.id ?? '',
             userId: person.user?.id ?? '',
             note: person.note ?? '',
+            // ⚠️ Niqoblangan qiymat formaga TUSHMAYDI (yuqoridagi telefon kabi).
+            telegramPhone: person.contactsMasked
+              ? ''
+              : formatTelegramPhone(person.telegramPhone),
+            telegramUsername:
+              !person.contactsMasked && person.telegramUsername
+                ? `@${person.telegramUsername}`
+                : '',
             isActive: person.isActive,
           }
         : EMPTY,
@@ -110,6 +125,8 @@ export function ResponsiblePersonModal({
       if (!isOperator) body.districtId = form.districtId || null;
       if (can('users.view')) body.userId = form.userId || null;
       if (person) body.isActive = form.isActive;
+      // ⚠️ Kontakt ruxsatisiz — Telegram maydonlariga tegilmaydi (niqoblangan).
+      if (!person?.contactsMasked) Object.assign(body, telegramPayload(form));
 
       return person
         ? patch(API.responsiblePersons.one(person.id), body)
@@ -268,6 +285,22 @@ export function ResponsiblePersonModal({
             )}
           </Field>
         ) : null}
+
+        <TelegramFields
+          phone={form.telegramPhone}
+          username={form.telegramUsername}
+          onPhone={(value) => set('telegramPhone', value)}
+          onUsername={(value) => set('telegramUsername', value)}
+          servicePhone={form.phone}
+          masked={person?.contactsMasked}
+          link={person?.telegram ?? null}
+          subject={
+            person
+              ? { kind: 'responsible', id: person.id, name: person.fullName }
+              : undefined
+          }
+          canUnlink={can('responsibles.manage')}
+        />
 
         <Field label="Izoh" className="sm:col-span-2">
           {(id) => (

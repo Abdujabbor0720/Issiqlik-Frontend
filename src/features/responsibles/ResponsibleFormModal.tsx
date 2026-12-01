@@ -7,6 +7,12 @@ import { API } from '@/shared/api/endpoints';
 import type { DistrictResponsible, User } from '@/shared/api/types';
 import { Button, Field, Input, Modal, Switch } from '@/shared/ui';
 import { cn } from '@/shared/utils/cn';
+import { useAuthStore } from '@/store/auth.store';
+import {
+  formatTelegramPhone,
+  TelegramFields,
+  telegramPayload,
+} from '../telegram/TelegramFields';
 import { generatePassword, suggestLogin } from './password';
 
 export interface IssuedCredentials {
@@ -43,6 +49,7 @@ export function ResponsibleFormModal({
   onIssued: (credentials: IssuedCredentials) => void;
 }) {
   const queryClient = useQueryClient();
+  const can = useAuthStore((state) => state.can);
   const isEdit = Boolean(user);
 
   const [form, setForm] = useState({
@@ -52,6 +59,8 @@ export function ResponsibleFormModal({
     position: '',
     phone: '',
     email: '',
+    telegramPhone: '',
+    telegramUsername: '',
     isActive: true,
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -71,6 +80,10 @@ export function ResponsibleFormModal({
       position: user?.position ?? 'Tuman issiqlik ta‘minoti mas‘uli',
       phone: user?.phone ?? '',
       email: user?.email ?? '',
+      telegramPhone: formatTelegramPhone(user?.telegramPhone),
+      telegramUsername: user?.telegramUsername
+        ? `@${user.telegramUsername}`
+        : '',
       isActive: user?.isActive ?? true,
     });
     setShowPassword(!user);
@@ -85,6 +98,8 @@ export function ResponsibleFormModal({
         position: form.position.trim() || undefined,
         phone: form.phone.trim() || undefined,
         email: form.email.trim() || undefined,
+        // ⚠️ Ixtiyoriy: bo'sh — `null` (tozalanadi / kiritilmagan).
+        ...telegramPayload(form),
       };
 
       if (user) {
@@ -300,6 +315,21 @@ export function ResponsibleFormModal({
             />
           )}
         </Field>
+
+        <TelegramFields
+          phone={form.telegramPhone}
+          username={form.telegramUsername}
+          onPhone={(value) => set('telegramPhone', value)}
+          onUsername={(value) => set('telegramUsername', value)}
+          servicePhone={form.phone}
+          link={user?.telegram ?? null}
+          subject={
+            user
+              ? { kind: 'user', id: user.id, name: user.fullName }
+              : undefined
+          }
+          canUnlink={can('users.update')}
+        />
 
         {error ? (
           <p

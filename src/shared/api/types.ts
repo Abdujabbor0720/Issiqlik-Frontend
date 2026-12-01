@@ -771,6 +771,31 @@ export interface User {
   agency?: { id: string; name: string } | null;
   isActive: boolean;
   lastLoginAt: string | null;
+  /** Telegram raqami (`998901234567`) — ixtiyoriy. */
+  telegramPhone?: string | null;
+  /** Telegram username (kichik harfda, `@` siz) — ixtiyoriy. */
+  telegramUsername?: string | null;
+  /** Telegram ulanish holati; `null` — ulanmagan. */
+  telegram?: TelegramLink | null;
+}
+
+// ───────────────── Telegram ─────────────────
+
+/** Telegram ulanishi (chat id serverdan CHIQMAYDI). */
+export interface TelegramLink {
+  /** Qanday isbotlangan: login/parol, telefon raqami yoki username. */
+  method: 'login' | 'phone' | 'username';
+  linkedAt: string;
+  username: string | null;
+  firstName: string | null;
+  /** Foydalanuvchi botni bloklagan — xabar bormayapti. */
+  blocked: boolean;
+}
+
+export interface TelegramBotStatus {
+  enabled: boolean;
+  botUsername: string | null;
+  botLink: string | null;
 }
 
 /** Tuman + unga biriktirilgan mas'ul(lar). */
@@ -1119,6 +1144,11 @@ export interface ResponsiblePerson {
   note: string | null;
   assignments: ResponsibleAssignment[];
   updatedAt: string;
+  /** Telegram raqami — `contactsMasked` bo'lsa niqoblangan. */
+  telegramPhone: string | null;
+  /** Kontakt ruxsati bo'lmasa `null`. */
+  telegramUsername: string | null;
+  telegram: TelegramLink | null;
 }
 
 export interface ResponsibleCoverage {

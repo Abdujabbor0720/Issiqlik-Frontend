@@ -37,6 +37,7 @@ import {
 import { cn } from '@/shared/utils/cn';
 import { formatNumber, initials } from '@/shared/utils/format';
 import { useAuthStore } from '@/store/auth.store';
+import { TelegramBadge } from '../telegram/TelegramFields';
 import { AssignmentsModal } from './AssignmentsModal';
 import { ResponsiblePersonModal } from './ResponsiblePersonModal';
 
@@ -278,6 +279,11 @@ export function ResponsiblePersonsPage() {
                                 {person.user.login}
                               </span>
                             </p>
+                          ) : null}
+                          {person.telegram ? (
+                            <div className="mt-1">
+                              <TelegramBadge link={person.telegram} />
+                            </div>
                           ) : null}
                         </div>
                       </div>

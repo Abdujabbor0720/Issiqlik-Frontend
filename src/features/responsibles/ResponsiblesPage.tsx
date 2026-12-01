@@ -31,6 +31,7 @@ import { cn } from '@/shared/utils/cn';
 import { formatRelativeUz } from '@/shared/utils/date';
 import { initials, orDash } from '@/shared/utils/format';
 import { useAuthStore } from '@/store/auth.store';
+import { TelegramBadge } from '../telegram/TelegramFields';
 import { CredentialsModal } from './CredentialsModal';
 import {
   ResponsibleFormModal,
@@ -285,6 +286,12 @@ export function ResponsiblesPage() {
                                 <p className="truncate font-mono text-micro text-muted">
                                   {user.login}
                                 </p>
+                                <div className="mt-1">
+                                  <TelegramBadge
+                                    link={user.telegram}
+                                    showMissing
+                                  />
+                                </div>
                               </div>
 
                               <div className="hidden min-w-[150px] text-micro text-muted sm:block">
