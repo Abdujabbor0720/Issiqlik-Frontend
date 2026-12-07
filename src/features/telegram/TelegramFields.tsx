@@ -21,6 +21,15 @@ export function useTelegramBot(enabled = true) {
     queryKey: qk.telegramStatus,
     queryFn: () => get<TelegramBotStatus>(API.telegram.status),
     staleTime: 5 * 60 * 1000,
+    /*
+     * ⚠️ Server endigina ishga tushgan bo'lsa bot hali Telegram'ga ulanmagan
+     * (`botUsername: null`). Bu holat 5 daqiqa keshda qolmasin — bot
+     * yoqilgan-u nomi yo'q ekan, qisqa oraliqda qayta so'raladi.
+     */
+    refetchInterval: (query) =>
+      query.state.data?.enabled && !query.state.data.botUsername
+        ? 15_000
+        : false,
     enabled,
   });
 }

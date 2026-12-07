@@ -657,10 +657,7 @@ function DeviceTableRow({
           >
             <Badge className={ota.chip}>{ota.label}</Badge>
             {device.lastOta.targetVersion ? (
-              <span
-                className="font-mono text-[10.5px] text-muted"
-                data-numeric
-              >
+              <span className="font-mono text-[10.5px] text-muted" data-numeric>
                 → v{device.lastOta.targetVersion}
               </span>
             ) : null}
@@ -833,7 +830,9 @@ function ToggleChip({
             : 'ring-[var(--border-strong)]',
         )}
       >
-        {active ? <Check className="size-2.5 text-white" strokeWidth={3.5} /> : null}
+        {active ? (
+          <Check className="size-2.5 text-white" strokeWidth={3.5} />
+        ) : null}
       </span>
       {children}
     </button>

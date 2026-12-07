@@ -44,13 +44,10 @@ export type AlertType =
 export type ProbeKind = 'both' | 'inlet' | 'outlet' | 'unknown';
 
 export type RolloutStatus = 'active' | 'paused' | 'done' | 'cancelled';
-export type RolloutTargetType = 'all' | 'districts' | 'object_types' | 'devices';
+export type RolloutTargetType =
+  'all' | 'districts' | 'object_types' | 'devices';
 export type OtaEventStatus =
-  | 'offered'
-  | 'installed'
-  | 'ok'
-  | 'failed'
-  | 'rolled_back';
+  'offered' | 'installed' | 'ok' | 'failed' | 'rolled_back';
 export type AlertSeverity = 'info' | 'warning' | 'critical';
 export type AlertState = 'open' | 'acknowledged' | 'resolved';
 
@@ -901,17 +898,10 @@ export type IncidentKind =
  * `closed` — yuqori mas'ul TEKSHIRIB yopdi. Ikkisi bir xil emas.
  */
 export type IncidentStatus =
-  | 'new'
-  | 'acknowledged'
-  | 'in_progress'
-  | 'resolved'
-  | 'closed';
+  'new' | 'acknowledged' | 'in_progress' | 'resolved' | 'closed';
 
 export type ResponsibilityType =
-  | 'director'
-  | 'facilities'
-  | 'heating_technician'
-  | 'other';
+  'director' | 'facilities' | 'heating_technician' | 'other';
 
 export type NotifyAudience = 'responsible' | 'district' | 'agency' | 'region';
 
@@ -1045,7 +1035,10 @@ export interface IncidentSummary {
     active: number;
     escalated: number;
   }> | null;
-  last30Days: { avgAckMinutes: number | null; avgResolveMinutes: number | null };
+  last30Days: {
+    avgAckMinutes: number | null;
+    avgResolveMinutes: number | null;
+  };
   last24Hours: { created: number; resolved: number };
 }
 
@@ -1067,7 +1060,8 @@ export interface RecurringIncidentRow {
   lastDetectedAt: string;
 }
 
-export type IncidentReportGroup = 'district' | 'agency' | 'organization' | 'kind';
+export type IncidentReportGroup =
+  'district' | 'agency' | 'organization' | 'kind';
 
 export interface IncidentReport {
   from: string;
@@ -1167,7 +1161,8 @@ export interface ResponsibleCoverage {
 
 // ───────────── Monitoring jadvali ─────────────
 
-export type ScheduleScope = 'global' | 'object_type' | 'organization' | 'boiler';
+export type ScheduleScope =
+  'global' | 'object_type' | 'organization' | 'boiler';
 
 export interface MonitoringScheduleRow {
   id: string;
@@ -1226,7 +1221,6 @@ export interface NotificationRealtimeEvent {
   audience: NotifyAudience;
   at: string;
 }
-
 
 // ════════════════════════ KOTYOLGA KIM JAVOB BERADI ════════════════════════
 
