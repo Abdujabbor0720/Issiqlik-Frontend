@@ -11,6 +11,7 @@ import {
   Library,
   Map,
   Settings,
+  SlidersHorizontal,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -166,6 +167,17 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Foydalanuvchilar',
     icon: Users,
     permission: 'users.view',
+    group: 'manage',
+  },
+  /*
+   * ⚠️ «Qo'lda boshqarish» — sun'iy platalarning graduslari va aloqasi.
+   * Faqat bosh administrator (`simulation.manage` boshqa rolga berilmaydi).
+   */
+  {
+    to: '/simulation',
+    label: 'Qo‘lda boshqarish',
+    icon: SlidersHorizontal,
+    permission: 'simulation.manage',
     group: 'manage',
   },
   {

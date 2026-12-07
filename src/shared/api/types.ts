@@ -1261,3 +1261,74 @@ export interface BoilerAccountability {
   agency: { id: string; name: string; phone: string | null } | null;
   contactsMasked: boolean;
 }
+
+// ───────────────────────── Qo'lda boshqarish ─────────────────────────
+
+/**
+ * QO'LDA BOSHQARILADIGAN KOTYOL (`GET /simulation`).
+ *
+ * ⚠️ `status` — kotyolning HOZIRGI holati (xarita bilan AYNI), maqsad
+ * emas: harorat yangi maqsadga bir necha daqiqada egilib yetadi, aloqa
+ * esa darhol uziladi.
+ */
+export interface SimulationRow {
+  id: string;
+  boilerId: string;
+  name: string;
+  objectTypeCode: string | null;
+  objectTypeName: string | null;
+  districtName: string | null;
+  deviceCode: string;
+  targetOutletC: number;
+  targetInletC: number;
+  currentOutletC: number;
+  connected: boolean;
+  /** Haqiqiy plata ulangan — sun'iy o'lchov to'xtagan. */
+  realDevice: boolean;
+  status: BoilerStatus;
+  lastOutletC: number | null;
+  lastInletC: number | null;
+  lastReadingAt: string | null;
+  statusChangedAt: string | null;
+  updatedAt: string;
+  updatedByLabel: string | null;
+}
+
+export interface SimulationThresholds {
+  activeMinC: number;
+  mediumMinC: number;
+  criticalMinC: number;
+  overheatC: number;
+  minDeltaC: number;
+}
+
+export interface SimulationList {
+  items: SimulationRow[];
+  thresholds: SimulationThresholds;
+}
+
+export type AndijonRowState =
+  | 'new'
+  | 'attach'
+  | 'simulated'
+  | 'real_device'
+  | 'new_boiler';
+
+export interface AndijonPreview {
+  district: string;
+  rows: Array<{
+    name: string;
+    kind: 'school' | 'kindergarten';
+    state: AndijonRowState;
+  }>;
+  totals: Record<AndijonRowState, number>;
+}
+
+export interface AndijonReport {
+  organizationsCreated: number;
+  boilersCreated: number;
+  simulated: Array<{ name: string; status: BoilerStatus }>;
+  skipped: Array<{ name: string; reason: string }>;
+  /** Xaritaga joylashtirilgan (koordinatasi yo'q edi) kotyollar soni. */
+  placed: number;
+}

@@ -151,6 +151,17 @@ export const API = {
     holiday: (id: string) => `/monitoring/holidays/${id}`,
   },
   settings: '/settings',
+  /**
+   * QO'LDA BOSHQARISH — sun'iy platalar (faqat bosh administrator).
+   * ⚠️ `randomize` va `andijon` — butun ro'yxatga ta'sir qiladi.
+   */
+  simulation: {
+    list: '/simulation',
+    one: (id: string) => `/simulation/${id}`,
+    randomize: '/simulation/randomize',
+    andijonPreview: '/simulation/andijon/preview',
+    andijon: '/simulation/andijon',
+  },
   audit: '/audit',
   health: '/health',
 } as const;
@@ -235,6 +246,8 @@ export const qk = {
   responsibles: ['responsibles'] as const,
   telegramStatus: ['telegram', 'status'] as const,
   settings: ['settings'] as const,
+  simulation: ['simulation'] as const,
+  simulationAndijon: ['simulation', 'andijon'] as const,
   rooms: (boilerId: string) => ['rooms', boilerId] as const,
   roomHistory: (boilerId: string, hours: number) =>
     ['roomHistory', boilerId, hours] as const,
