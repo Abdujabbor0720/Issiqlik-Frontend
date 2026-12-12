@@ -1262,7 +1262,7 @@ export interface BoilerAccountability {
   contactsMasked: boolean;
 }
 
-// ───────────────────────── Qo'lda boshqarish ─────────────────────────
+// ───────────────────────── Boshqarish (Sozlamalar ichida) ─────────────────────────
 
 /**
  * QO'LDA BOSHQARILADIGAN KOTYOL (`GET /simulation`).

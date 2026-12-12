@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  ArrowLeft,
   Building2,
   Gauge,
   PencilLine,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import { errorMessage, get, patch, post } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
 import type {
@@ -98,7 +100,9 @@ function targetStatus(
 }
 
 /**
- * QO'LDA BOSHQARISH — sun'iy platalarning graduslari va aloqasi.
+ * BOSHQARISH — sun'iy platalarning graduslari va aloqasi.
+ *
+ * ⚠️ Menyuda YO'Q: faqat «Sozlamalar» ostidagi kichik tugmadan ochiladi.
  *
  * ⚠️⚠️ Bu yerda o'zgartirilgan harorat xarita, dashboard, «Muassasalar»,
  * kotyol grafigi va XAVF ga ODDIY o'lchov bo'lib tushadi (server uni
@@ -219,8 +223,17 @@ export function SimulationPage() {
 
   return (
     <div className="flex flex-col gap-3">
+      <Link
+        to="/settings"
+        className="group inline-flex w-fit items-center gap-1.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-muted uppercase transition-colors hover:text-strong"
+      >
+        <ArrowLeft className="size-3.5 transition-transform duration-300 ease-out-expo group-hover:-translate-x-0.5" />
+        Sozlamalar
+      </Link>
+
       <PageHeader
-        title="Qo‘lda boshqarish"
+        eyebrow="Kotyollar"
+        title="Boshqarish"
         subtitle="Kotyollarning graduslari va aloqasi — o‘zgarish xarita, dashboard va XAVF ga darhol tushadi"
         actions={
           items.length > 0 ? (
@@ -308,7 +321,7 @@ export function SimulationPage() {
         ) : items.length === 0 ? (
           <EmptyState
             icon={SlidersHorizontal}
-            title="Qo‘lda boshqariladigan kotyol yo‘q"
+            title="Boshqariladigan kotyol yo‘q"
             description="Andijon tumanining 11 ta bog‘cha va 19 ta maktabini qo‘shing — holatlar tasodifiy, tabiiy ulushda taqsimlanadi."
             action={
               <Button
@@ -689,7 +702,7 @@ function SeedModal({
       }),
     onSuccess: (report) => {
       toast.success(
-        `${report.simulated.length} ta kotyol qo‘lda boshqarishga qo‘shildi`,
+        `${report.simulated.length} ta kotyol boshqarishga qo‘shildi`,
       );
       onDone();
     },

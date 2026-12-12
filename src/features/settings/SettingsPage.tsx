@@ -6,10 +6,12 @@ import {
   Lock,
   Save,
   Settings as SettingsIcon,
+  SlidersHorizontal,
   Thermometer,
 } from 'lucide-react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
 import { errorMessage, get, put } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
 import type { SystemSettings } from '@/shared/api/types';
@@ -511,6 +513,21 @@ export function SettingsPage() {
           Sozlamalarni o‘zgartirish uchun ruxsatingiz yo‘q — faqat ko‘rish.
         </div>
       )}
+
+      {/*
+        ⚠️ «Boshqarish» — sahifaning ENG OSTIDA, kichik va neytral: bu
+        bo'limga yagona kirish joyi shu (menyuda yo'q) va u kundalik
+        sozlamalardan diqqatni tortmasligi kerak. Faqat bosh administrator.
+      */}
+      {can('simulation.manage') ? (
+        <Link
+          to="/settings/control"
+          className="group inline-flex h-7 w-fit items-center gap-1.5 self-end rounded-md bg-[var(--surface-muted)] px-2.5 text-micro font-semibold text-muted ring-1 ring-[var(--border-subtle)] transition-colors ring-inset hover:bg-[var(--surface)] hover:text-strong focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-none"
+        >
+          <SlidersHorizontal className="size-3.5 opacity-80" />
+          Boshqarish
+        </Link>
+      ) : null}
     </div>
   );
 }

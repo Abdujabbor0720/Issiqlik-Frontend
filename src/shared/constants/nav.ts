@@ -11,7 +11,6 @@ import {
   Library,
   Map,
   Settings,
-  SlidersHorizontal,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -170,16 +169,10 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'manage',
   },
   /*
-   * ⚠️ «Qo'lda boshqarish» — sun'iy platalarning graduslari va aloqasi.
-   * Faqat bosh administrator (`simulation.manage` boshqa rolga berilmaydi).
+   * ⚠️ «Boshqarish» (`/settings/control`) bu ro'yxatda ATAYLAB YO'Q: unga
+   * faqat «Sozlamalar» sahifasi ostidagi kichik tugmadan kiriladi
+   * (foydalanuvchi qarori, 2026-12-12). Menyuga qaytarmang.
    */
-  {
-    to: '/simulation',
-    label: 'Qo‘lda boshqarish',
-    icon: SlidersHorizontal,
-    permission: 'simulation.manage',
-    group: 'manage',
-  },
   {
     to: '/settings',
     label: 'Sozlamalar',
@@ -205,6 +198,9 @@ export const NAV_GROUP_LABELS: Record<NavItem['group'], string> = {
 export function navTitleFor(pathname: string): string {
   if (pathname.startsWith('/settings/password')) {
     return 'Parolni o‘zgartirish';
+  }
+  if (pathname.startsWith('/settings/control')) {
+    return 'Boshqarish';
   }
 
   const match = [...NAV_ITEMS]

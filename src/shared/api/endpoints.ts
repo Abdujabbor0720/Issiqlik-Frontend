@@ -152,7 +152,7 @@ export const API = {
   },
   settings: '/settings',
   /**
-   * QO'LDA BOSHQARISH — sun'iy platalar (faqat bosh administrator).
+   * BOSHQARISH (Sozlamalar ichida) — sun'iy platalar (faqat bosh administrator).
    * ⚠️ `randomize` va `andijon` — butun ro'yxatga ta'sir qiladi.
    */
   simulation: {

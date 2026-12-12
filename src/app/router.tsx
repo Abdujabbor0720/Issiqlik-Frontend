@@ -123,8 +123,8 @@ export function AppRouter() {
         <Route path="catalogs" element={<Lazy><CatalogsPage /></Lazy>} />
         <Route path="responsibles" element={<Lazy><ResponsiblesPage /></Lazy>} />
         <Route path="users" element={<Lazy><UsersPage /></Lazy>} />
-        <Route path="simulation" element={<Lazy><SimulationPage /></Lazy>} />
         <Route path="settings" element={<Lazy><SettingsPage /></Lazy>} />
+        <Route path="settings/control" element={<Lazy><SimulationPage /></Lazy>} />
         <Route path="settings/password" element={<Lazy><PasswordPage /></Lazy>} />
       </Route>
 
