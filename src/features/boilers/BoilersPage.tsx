@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -51,6 +52,7 @@ import { formatRelativeUz } from '@/shared/utils/date';
 import { formatNumber, formatTemperature, orDash } from '@/shared/utils/format';
 import { useAuthStore } from '@/store/auth.store';
 import { districtParams, useFiltersStore } from '@/store/filters.store';
+import { BoilerDeleteModal } from './components/BoilerDeleteModal';
 import { BoilerFormModal } from './components/BoilerFormModal';
 import { BoilerImportModal } from './components/BoilerImportModal';
 import { FleetOverview } from './components/FleetOverview';
@@ -83,6 +85,7 @@ export function BoilersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [archiving, setArchiving] = useState<Boiler | null>(null);
+  const [deleting, setDeleting] = useState<Boiler | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const debouncedSearch = useDebounce(search);
@@ -508,6 +511,19 @@ export function BoilersPage() {
                             </button>
                           )
                         ) : null}
+
+                        {/* ⚠️ Butunlay o'chirish — faqat ARXIVDAN va alohida ruxsat bilan. */}
+                        {can('boilers.purge') && boiler.isArchived ? (
+                          <button
+                            type="button"
+                            aria-label="Butunlay o‘chirish"
+                            title="Butunlay o‘chirish"
+                            onClick={() => setDeleting(boiler)}
+                            className="grid size-7 place-items-center rounded-md text-muted outline-none transition-[background-color,color,transform] duration-200 focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-90 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/10"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        ) : null}
                       </span>
                     </Td>
                   </Tr>
@@ -532,6 +548,8 @@ export function BoilersPage() {
         onClose={() => setFormOpen(false)}
         boiler={editing}
       />
+
+      <BoilerDeleteModal boiler={deleting} onClose={() => setDeleting(null)} />
 
       <ConfirmModal
         open={Boolean(archiving)}
