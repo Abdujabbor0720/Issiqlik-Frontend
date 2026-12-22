@@ -512,12 +512,12 @@ export function BoilersPage() {
                           )
                         ) : null}
 
-                        {/* ⚠️ Butunlay o'chirish — faqat ARXIVDAN va alohida ruxsat bilan. */}
-                        {can('boilers.purge') && boiler.isArchived ? (
+                        {/* ⚠️ O'chirish — arxivlash yonida, bitta tasdiq bilan; alohida ruxsat (`boilers.purge`). */}
+                        {can('boilers.purge') ? (
                           <button
                             type="button"
-                            aria-label="Butunlay o‘chirish"
-                            title="Butunlay o‘chirish"
+                            aria-label="O‘chirish"
+                            title="O‘chirish"
                             onClick={() => setDeleting(boiler)}
                             className="grid size-7 place-items-center rounded-md text-muted outline-none transition-[background-color,color,transform] duration-200 focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-90 hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/10"
                           >

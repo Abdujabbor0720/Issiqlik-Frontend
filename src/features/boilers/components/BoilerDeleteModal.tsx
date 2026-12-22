@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { del, errorMessage, get } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
@@ -9,7 +8,7 @@ import type {
   BoilerDeletePreview,
   BoilerDeleteResult,
 } from '@/shared/api/types';
-import { Button, ErrorState, Modal, Skeleton, Switch } from '@/shared/ui';
+import { Button, Modal } from '@/shared/ui';
 import { boilerName } from '@/shared/utils/boiler';
 import { formatNumber } from '@/shared/utils/format';
 
@@ -28,23 +27,28 @@ const AFFECTED = [
   'devices',
 ];
 
-function Tile({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-lg bg-[var(--surface-sunken)] px-3 py-2.5">
-      <div className="text-micro text-faint">{label}</div>
-      <div className="text-ui font-semibold tabular-nums text-strong">
-        {formatNumber(value)}
-      </div>
-    </div>
-  );
+/** «4 654 ta o'lchov, 12 ta XAVF hodisasi» — nol bo'lganlari tushiriladi. */
+function describe(data: BoilerDeletePreview): string | null {
+  const parts = [
+    [data.readings, 'o‘lchov'],
+    [data.incidents, 'XAVF hodisasi'],
+    [data.alerts, 'ogohlantirish'],
+    [data.rooms, 'xona'],
+  ] as const;
+  const text = parts
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => `${formatNumber(count)} ta ${label}`)
+    .join(', ');
+  return text || null;
 }
 
 /**
- * KOTYOLNI BUTUNLAY O'CHIRISH — faqat ARXIVDAGI kotyol (`boilers.purge`).
+ * KOTYOLNI O'CHIRISH — BITTA tasdiq (`boilers.purge`, arxivlash shart emas).
  *
- * ⚠️ Avval aniq nima o'chishi ko'rsatiladi, tugma esa «tushundim»
- * belgisisiz yoqilmaydi: amal ortga qaytmaydi va telemetriya, XAVF
- * tarixini birga olib ketadi. Platalar o'chmaydi — bo'shatiladi.
+ * ⚠️ Biznes qarori: «arxivlash yonida o'chirish tugmasi, bir marta
+ * tasdiq». Tasdiq oynasida kotyol bilan birga nima o'chishi ham aytiladi;
+ * u yuklanmaguncha ham tugma ishlaydi — sonlar faqat ma'lumot uchun.
+ * Platalar o'chmaydi — kotyoldan bo'shatiladi.
  */
 export function BoilerDeleteModal({
   boiler,
@@ -54,7 +58,6 @@ export function BoilerDeleteModal({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [understood, setUnderstood] = useState(false);
 
   const preview = useQuery({
     queryKey: qk.boilerDeletePreview(boiler?.id ?? ''),
@@ -64,23 +67,16 @@ export function BoilerDeleteModal({
     staleTime: 0,
   });
 
-  const close = () => {
-    setUnderstood(false);
-    onClose();
-  };
-
   const mutation = useMutation({
     /* ⚠️ Yillik telemetriya bir tranzaksiyada o'chadi — 30 s chegarasi yetmasligi mumkin. */
     mutationFn: (id: string) =>
       del<BoilerDeleteResult>(API.boilers.one(id), { timeout: 180_000 }),
-    onSuccess: (result) => {
-      toast.success(
-        `Kotyol butunlay o‘chirildi: ${formatNumber(result?.readings ?? 0)} ta o‘lchov bilan`,
-      );
+    onSuccess: () => {
+      toast.success('Kotyol o‘chirildi');
       for (const key of AFFECTED) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
-      close();
+      onClose();
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -89,77 +85,51 @@ export function BoilerDeleteModal({
     ? boilerName(boiler.organization?.name, boiler.lotNumber)
     : '';
   const data = preview.data;
+  const extra = data ? describe(data) : null;
 
   return (
     <Modal
       open={Boolean(boiler)}
-      onClose={mutation.isPending ? () => undefined : close}
-      title="Kotyolni butunlay o‘chirish"
-      description={name}
-      size="md"
+      onClose={mutation.isPending ? () => undefined : onClose}
+      title="Kotyolni o‘chirish"
+      size="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={close} disabled={mutation.isPending}>
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            disabled={mutation.isPending}
+          >
             Bekor qilish
           </Button>
           <Button
             variant="danger"
             icon={<Trash2 className="size-4" />}
             loading={mutation.isPending}
-            disabled={!data?.isArchived || !understood}
             onClick={() => boiler && mutation.mutate(boiler.id)}
           >
-            Butunlay o‘chirish
+            Ha, o‘chirish
           </Button>
         </>
       }
     >
-      {preview.isLoading ? (
-        <Skeleton className="h-48" />
-      ) : preview.isError ? (
-        <ErrorState
-          message={errorMessage(preview.error)}
-          onRetry={() => void preview.refetch()}
-        />
-      ) : data ? (
-        <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <p className="text-ui text-ink">
+          <strong className="text-strong">{name}</strong> rostdan ham
+          o‘chirilsinmi?
+        </p>
+        {extra ? (
+          <p className="text-meta text-muted">Birga o‘chadi: {extra}.</p>
+        ) : null}
+        {data && data.devices > 0 ? (
           <p className="text-meta text-muted">
-            <strong className="text-strong">{name}</strong> va uning butun
-            tarixi bazadan o‘chiriladi.{' '}
-            <span className="font-medium text-danger-600 dark:text-danger-400">
-              Bu amalni ortga qaytarib bo‘lmaydi.
-            </span>
+            Plata o‘chmaydi — kotyoldan bo‘shatiladi.
           </p>
-          {!data.isArchived ? (
-            <p className="text-meta font-medium text-warn-700 dark:text-warn-300">
-              Kotyol arxivda emas — avval uni arxivlang.
-            </p>
-          ) : null}
-          <div className="grid grid-cols-2 gap-2">
-            <Tile label="O‘lchovlar" value={data.readings} />
-            <Tile label="XAVF hodisalari" value={data.incidents} />
-            <Tile label="Ogohlantirishlar" value={data.alerts} />
-            <Tile label="Xonalar" value={data.rooms} />
-          </div>
-          {data.devices > 0 ? (
-            <p className="text-meta text-muted">
-              {data.devices} ta plata o‘chmaydi — kotyoldan bo‘shatiladi va uni
-              boshqa kotyolga ulash mumkin.
-            </p>
-          ) : null}
-          <div className="flex items-center justify-between gap-3 rounded-lg bg-[var(--surface-sunken)] px-3 py-2.5">
-            <span className="text-ui font-medium text-ink">
-              Tushundim — tarix abadiy o‘chadi
-            </span>
-            <Switch
-              checked={understood}
-              label="Tushundim — tarix abadiy o‘chadi"
-              onChange={setUnderstood}
-              disabled={!data.isArchived || mutation.isPending}
-            />
-          </div>
-        </div>
-      ) : null}
+        ) : null}
+        <p className="text-meta font-medium text-danger-600 dark:text-danger-400">
+          Bu amalni ortga qaytarib bo‘lmaydi.
+        </p>
+      </div>
     </Modal>
   );
 }
