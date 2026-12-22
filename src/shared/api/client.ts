@@ -66,7 +66,9 @@ async function refreshTokens(): Promise<string> {
    * MUDDATI TUGAGAN access tokenni qo'shib yuborardi va yangilash
    * so'rovi ham 401 olardi — ya'ni cheksiz sikl.
    */
-  const { data } = await axios.post<ApiEnvelope<{ accessToken: string; refreshToken: string }>>(
+  const { data } = await axios.post<
+    ApiEnvelope<{ accessToken: string; refreshToken: string }>
+  >(
     `${BASE_URL}/auth/refresh`,
     { refreshToken },
     { headers: { 'Content-Type': 'application/json' } },
@@ -80,8 +82,7 @@ http.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<ApiError>) => {
     const original = error.config as
-      | (InternalAxiosRequestConfig & { _retried?: boolean })
-      | undefined;
+      (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
 
     const isAuthRoute =
       original?.url?.includes('/auth/login') ||
@@ -119,7 +120,10 @@ http.interceptors.response.use(
  * status code 409» bo'lib chiqadi va operatorga hech narsa demaydi.
  * Serverdan kelgan o'zbekcha xabar har doim afzal.
  */
-export function errorMessage(error: unknown, fallback = 'Xatolik yuz berdi'): string {
+export function errorMessage(
+  error: unknown,
+  fallback = 'Xatolik yuz berdi',
+): string {
   if (axios.isAxiosError<ApiError>(error)) {
     const serverMessage = error.response?.data?.error?.message;
     if (serverMessage) return serverMessage;
@@ -137,7 +141,10 @@ export function errorMessage(error: unknown, fallback = 'Xatolik yuz berdi'): st
  * yozsa, bitta unutilgan joy `undefined` qaytarib, komponent
  * «ma'lumot yo'q» holatida qotib qolardi.
  */
-export async function get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+export async function get<T>(
+  url: string,
+  config?: AxiosRequestConfig,
+): Promise<T> {
   const { data } = await http.get<ApiEnvelope<T>>(url, config);
   return data.data;
 }
@@ -197,8 +204,13 @@ export async function put<T>(url: string, body?: unknown): Promise<T> {
   return data.data;
 }
 
-export async function del(url: string): Promise<void> {
-  await http.delete(url);
+/** ⚠️ Javob tanasi bo'lmasa (204) `undefined` qaytadi — `T` ixtiyoriy. */
+export async function del<T = void>(
+  url: string,
+  config?: AxiosRequestConfig,
+): Promise<T> {
+  const { data } = await http.delete<ApiEnvelope<T> | ''>(url, config);
+  return (data ? data.data : undefined) as T;
 }
 
 /**
@@ -215,7 +227,8 @@ export async function download(
 ): Promise<void> {
   const response = await http.get(url, { ...config, responseType: 'blob' });
 
-  const disposition = response.headers['content-disposition'] as string | undefined;
+  const disposition = response.headers['content-disposition'] as
+    string | undefined;
   const match = disposition?.match(/filename="?([^"]+)"?/);
   const filename = match?.[1] ?? fallbackName;
 

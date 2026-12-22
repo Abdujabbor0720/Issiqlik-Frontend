@@ -271,6 +271,29 @@ export interface CatalogItem {
 
 // ───────────────── Kotyol ─────────────────
 
+/**
+ * BUTUNLAY O'CHIRISHDAN OLDIN (`GET /boilers/:id/delete-preview`).
+ * Faqat arxivdagi kotyol o'chiriladi; platalar o'chmaydi — bo'shatiladi.
+ */
+export interface BoilerDeletePreview {
+  id: string;
+  name: string;
+  isArchived: boolean;
+  readings: number;
+  incidents: number;
+  alerts: number;
+  rooms: number;
+  devices: number;
+}
+
+export interface BoilerDeleteResult {
+  id: string;
+  name: string;
+  readings: number;
+  incidents: number;
+  devicesReleased: number;
+}
+
 export interface Boiler {
   id: string;
   createdAt: string;
@@ -1308,11 +1331,7 @@ export interface SimulationList {
 }
 
 export type AndijonRowState =
-  | 'new'
-  | 'attach'
-  | 'simulated'
-  | 'real_device'
-  | 'new_boiler';
+  'new' | 'attach' | 'simulated' | 'real_device' | 'new_boiler';
 
 export interface AndijonPreview {
   district: string;
@@ -1331,4 +1350,44 @@ export interface AndijonReport {
   skipped: Array<{ name: string; reason: string }>;
   /** Xaritaga joylashtirilgan (koordinatasi yo'q edi) kotyollar soni. */
   placed: number;
+}
+
+/**
+ * ANDIJON DEMO MA'LUMOTLARINI OLIB TASHLASH (`GET /simulation/andijon/removal`).
+ *
+ * ⚠️ Faqat shu demo kod yozgani va faqat Andijon tumani: oldindan bor
+ * (haqiqiy) qozonxona `boilersKept` da — undan faqat demo plata uziladi.
+ */
+export type AndijonKeptReason = 'existing' | 'real_data';
+
+export interface AndijonRemovalPlan {
+  district: string;
+  boilersRemoved: Array<{ id: string; name: string }>;
+  boilersKept: Array<{ id: string; name: string; reason: AndijonKeptReason }>;
+  organizationsRemoved: number;
+  devices: number;
+  readings: number;
+  incidents: number;
+  alerts: number;
+  /** Andijon tumanidan tashqarida mos kelgan — tegilmaydi (normal holatda 0). */
+  outsideDistrict: number;
+}
+
+export interface AndijonRemovalReport extends AndijonRemovalPlan {
+  finishedAt: string;
+}
+
+export interface AndijonRemovalJob {
+  state: 'running' | 'done' | 'failed';
+  startedAt: string;
+  finishedAt: string | null;
+  actorLabel: string;
+  readingsDeleted: number;
+  report: AndijonRemovalReport | null;
+  error: string | null;
+}
+
+export interface AndijonRemovalState {
+  plan: AndijonRemovalPlan;
+  job: AndijonRemovalJob | null;
 }

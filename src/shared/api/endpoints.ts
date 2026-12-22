@@ -34,6 +34,7 @@ export const API = {
     accountability: (id: string) => `/boilers/${id}/accountability`,
     archive: (id: string) => `/boilers/${id}/archive`,
     restore: (id: string) => `/boilers/${id}/restore`,
+    deletePreview: (id: string) => `/boilers/${id}/delete-preview`,
     export: '/boilers/export',
     importPreview: '/boiler-import/preview',
     import: '/boiler-import',
@@ -161,6 +162,7 @@ export const API = {
     randomize: '/simulation/randomize',
     andijonPreview: '/simulation/andijon/preview',
     andijon: '/simulation/andijon',
+    andijonRemoval: '/simulation/andijon/removal',
   },
   audit: '/audit',
   health: '/health',
@@ -226,6 +228,9 @@ export const qk = {
     ['boiler', id, 'accountability'] as const,
   boilerSeries: (id: string, range: string) =>
     ['boilerSeries', id, range] as const,
+  /* ⚠️ `['boiler', id]` ostida EMAS: o'chirilgandan keyingi invalidatsiya
+     yo'q kotyolni qayta so'rab, 404 bilan qaytardi. */
+  boilerDeletePreview: (id: string) => ['boilerDeletePreview', id] as const,
   devices: (params: unknown) => ['devices', params] as const,
   deviceVersions: ['devices', 'versions'] as const,
   deviceSeries: (id: string, range: string) =>
@@ -248,6 +253,7 @@ export const qk = {
   settings: ['settings'] as const,
   simulation: ['simulation'] as const,
   simulationAndijon: ['simulation', 'andijon'] as const,
+  simulationAndijonRemoval: ['simulation', 'andijon', 'removal'] as const,
   rooms: (boilerId: string) => ['rooms', boilerId] as const,
   roomHistory: (boilerId: string, hours: number) =>
     ['roomHistory', boilerId, hours] as const,
