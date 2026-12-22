@@ -4,7 +4,12 @@ import {
   ROOM_CONDITION,
   STATUS_ORDER,
 } from '@/shared/constants/status';
-import { boiler3dImg, boiler3dWidth } from '@/shared/ui/BoilerIcon';
+import {
+  kotyolPinHtml,
+  kotyolPinWidth,
+  updateKotyolPin,
+  type KotyolPinReading,
+} from '@/shared/ui/KotyolBelgi';
 import { boilerName } from '@/shared/utils/boiler';
 import { formatRelativeUz } from '@/shared/utils/date';
 import { formatNumber, formatTemperature } from '@/shared/utils/format';
@@ -180,10 +185,21 @@ function pinAriaLabel(point: BoilerPoint): string {
   }`;
 }
 
+function pinReading(point: BoilerPoint): KotyolPinReading {
+  return {
+    id: point.id,
+    temperature: point.temperature,
+    offline: point.status === 'offline',
+  };
+}
+
 export function updatePinTemperature(
   el: HTMLElement,
   point: BoilerPoint,
 ): void {
+  /* Termometr simobi eski darajadan yangisiga SILLIQ suriladi — pin qayta
+     qurilmaydi, shuning uchun harorat o'zgargani ko'z oldida ko'rinadi. */
+  updateKotyolPin(el, pinReading(point));
   const chip = el.querySelector<HTMLElement>('.iss-pin__temp');
   const text = pinTemperatureText(point);
   if (chip && chip.textContent !== text) chip.textContent = text;
@@ -224,6 +240,9 @@ export function fillPin(
   /* Qozon BO'YI va yer ellipsi ENI — `pinMetrics` bilan AYNI (joylashuv,
      ko'rsatma siljishi va kabel boshi shu o'lchamlarga tayanadi). */
   const { height, width, body } = pinMetrics(compact);
+  /* Bo'sh element — birinchi chiqish (belgi «to'ladi»); to'la element —
+     holat o'zgarib QAYTA qurilmoqda: belgi darhol joyida turadi. */
+  const intro = el.childElementCount === 0;
   el.dataset.status = point.status;
   el.classList.toggle('is-cold', cold);
   el.classList.toggle('is-alarm', alarm);
@@ -243,7 +262,11 @@ export function fillPin(
       ? '<span class="iss-pin__sonar" aria-hidden="true"></span><span class="iss-pin__sonar is-late" aria-hidden="true"></span>'
       : ''
   }
-    <button type="button" class="iss-pin__head" aria-label="${esc(pinAriaLabel(point))}">${boiler3dImg(height)}${
+    <button type="button" class="iss-pin__head" aria-label="${esc(pinAriaLabel(point))}">${kotyolPinHtml(
+      height,
+      pinReading(point),
+      { intro, delay: stablePhase(point.id) * 0.35 },
+    )}${
       cold
         ? `<span class="iss-pin__cold" title="Sovuq xona bor">${SNOWFLAKE}</span>`
         : ''
@@ -262,7 +285,7 @@ export function pinMetrics(compact: boolean): {
   width: number;
 } {
   const height = compact ? 46 : 60;
-  const body = boiler3dWidth(height);
+  const body = kotyolPinWidth(height);
   /* Juft en — pin markazi butun pikselda (yarim piksel rasmni xiralashtiradi). */
   return { height, body, width: 2 * Math.round((body * 1.35) / 2) };
 }

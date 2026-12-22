@@ -3,7 +3,7 @@ import type { BoilerStatus, DashboardSummary } from '@/shared/api/types';
 import { BOILER_STATUS, STATUS_ORDER } from '@/shared/constants/status';
 import { thermalHex } from '@/shared/constants/thermal';
 import { AnimatedNumber } from '@/shared/ui/AnimatedNumber';
-import { Boiler3D } from '@/shared/ui/BoilerIcon';
+import { KotyolBadge, type ThermoTrend } from '@/shared/ui/KotyolBelgi';
 import { StatusRing } from '@/shared/ui/StatusRing';
 import { cn } from '@/shared/utils/cn';
 import {
@@ -26,10 +26,13 @@ import {
  */
 export function FleetOverview({
   summary,
+  trend,
   selected,
   onToggle,
 }: {
   summary: DashboardSummary;
+  /** O'rtacha harorat yo'nalishi — belgidagi ↑/↓ (dashboard bilan AYNI qator). */
+  trend?: ThermoTrend;
   selected: BoilerStatus[];
   onToggle: (status: BoilerStatus) => void;
 }) {
@@ -51,7 +54,11 @@ export function FleetOverview({
         {/* Jami */}
         <div className="flex shrink-0 items-center gap-3 lg:w-[210px]">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[radial-gradient(120%_120%_at_30%_20%,#24364f,#0d1622)] shadow-[var(--shadow-card)] ring-1 ring-white/10 ring-inset">
-            <Boiler3D size={40} />
+            <KotyolBadge
+              size={40}
+              temperature={summary.avgTemperature}
+              trend={trend}
+            />
           </span>
           <div className="min-w-0">
             <p className="label-eyebrow !text-[10px]">Qozonxonalar</p>

@@ -19,7 +19,7 @@ import type {
 import { BOILER_STATUS, STATUS_ORDER } from '@/shared/constants/status';
 import { thermalHex } from '@/shared/constants/thermal';
 import { AnimatedNumber } from '@/shared/ui/AnimatedNumber';
-import { Boiler3D } from '@/shared/ui/BoilerIcon';
+import { KotyolBadge, seriesTrend } from '@/shared/ui/KotyolBelgi';
 import { Sparkline } from '@/shared/ui/Sparkline';
 import { StatusRing } from '@/shared/ui/StatusRing';
 import { cn } from '@/shared/utils/cn';
@@ -78,7 +78,7 @@ export function KpiRow({
 
   return (
     <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 xl:grid-cols-12">
-      <HealthHero summary={summary} />
+      <HealthHero summary={summary} avgSeries={avgSeries} />
 
       {STATUS_ORDER.map((status, index) => (
         <StatusTile
@@ -258,7 +258,14 @@ function TileHead({
  * ASOSIY JAVOB — ishlayotgan qozonxonalar ulushi (faol + o'rta).
  * Halqa — to'rt holat taqsimoti; markazda — bitta raqam.
  */
-function HealthHero({ summary }: { summary: DashboardSummary }) {
+function HealthHero({
+  summary,
+  avgSeries,
+}: {
+  summary: DashboardSummary;
+  /** Soatlik o'rtacha harorat — belgidagi ↑/↓ yo'nalish shundan. */
+  avgSeries: Array<number | null>;
+}) {
   const segments = STATUS_ORDER.map((status) => ({
     value: summary[status],
     color: BOILER_STATUS[status].hex,
@@ -300,7 +307,13 @@ function HealthHero({ summary }: { summary: DashboardSummary }) {
           </p>
         </div>
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[radial-gradient(120%_120%_at_30%_20%,#24364f,#0d1622)] shadow-[var(--shadow-card)] ring-1 ring-white/10 ring-inset">
-          <Boiler3D size={36} />
+          {/* Belgi — o'rtacha harorat: simob va rang qiymatdan, strelka esa
+              oxirgi ikki soatlik o'rtachadan (isiyaptimi / soviyaptimi). */}
+          <KotyolBadge
+            size={36}
+            temperature={summary.avgTemperature}
+            trend={seriesTrend(avgSeries)}
+          />
         </span>
       </div>
 

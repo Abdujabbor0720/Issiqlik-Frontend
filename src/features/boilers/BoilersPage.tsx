@@ -25,6 +25,7 @@ import type {
   Boiler,
   BoilerStatus,
   DashboardSummary,
+  TrendPoint,
 } from '@/shared/api/types';
 import { BOILER_STATUS, STATUS_ORDER } from '@/shared/constants/status';
 import { useDebounce } from '@/shared/hooks/useDebounce';
@@ -53,6 +54,7 @@ import { districtParams, useFiltersStore } from '@/store/filters.store';
 import { BoilerFormModal } from './components/BoilerFormModal';
 import { BoilerImportModal } from './components/BoilerImportModal';
 import { FleetOverview } from './components/FleetOverview';
+import { seriesTrend } from '@/shared/ui/KotyolBelgi';
 import { boilerName } from '@/shared/utils/boiler';
 
 /**
@@ -120,6 +122,23 @@ export function BoilersPage() {
       }),
   });
   const summary = summaryQuery.data;
+
+  /*
+   * ⚠️ Belgidagi ↑/↓ — dashboard KPI bilan AYNI qator va AYNI kesh kaliti
+   * (`qk.trend(..., '24h')`): ikki ekranda kotyol belgisi bir xil yo'nalishni
+   * ko'rsatadi, dashboard'dan kelinganda ikkinchi so'rov ketmaydi.
+   */
+  const trendQuery = useQuery({
+    queryKey: qk.trend(districtId, '24h'),
+    queryFn: () =>
+      get<TrendPoint[]>(API.dashboard.trend, {
+        params: { range: '24h', ...districtParams(districtId) },
+      }),
+  });
+  const tempTrend = useMemo(
+    () => seriesTrend((trendQuery.data ?? []).map((p) => p.avg)),
+    [trendQuery.data],
+  );
 
   const archiveMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
@@ -225,6 +244,7 @@ export function BoilersPage() {
       {summary ? (
         <FleetOverview
           summary={summary}
+          trend={tempTrend}
           selected={statuses}
           onToggle={toggleStatus}
         />

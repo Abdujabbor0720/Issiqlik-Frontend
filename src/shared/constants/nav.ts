@@ -14,7 +14,7 @@ import {
   UserCog,
   Users,
 } from 'lucide-react';
-import { BoilerIcon } from '../ui/BoilerIcon';
+import { KotyolMenuIcon } from '../ui/KotyolBelgi';
 import { BRAND } from './brand';
 import type { LucideIcon } from 'lucide-react';
 
@@ -92,8 +92,9 @@ export const NAV_ITEMS: NavItem[] = [
   {
     to: '/boilers',
     label: 'Kotyollar',
-    /* Tizimning yagona qozon belgisi — xarita pini bilan AYNI. */
-    icon: BoilerIcon,
+    /* Tizimning yagona kotyol belgisi — xarita pini bilan AYNI manbadan
+       (`KotyolBelgi.tsx`, ko'rinish o'sha yerda almashtiriladi). */
+    icon: KotyolMenuIcon,
     permission: 'boilers.view',
     group: 'main',
   },
