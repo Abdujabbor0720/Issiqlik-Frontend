@@ -11,16 +11,21 @@ import {
   Shuffle,
   SlidersHorizontal,
   ThermometerSnowflake,
+  Trash2,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { errorMessage, get, patch, post } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
 import type {
+  AndijonKeptReason,
   AndijonPreview,
+  AndijonRemovalJob,
+  AndijonRemovalPlan,
+  AndijonRemovalState,
   AndijonReport,
   AndijonRowState,
   BoilerStatus,
@@ -54,7 +59,7 @@ import {
 } from '@/shared/ui';
 import { cn } from '@/shared/utils/cn';
 import { formatRelativeUz } from '@/shared/utils/date';
-import { formatTemperature } from '@/shared/utils/format';
+import { formatNumber, formatTemperature } from '@/shared/utils/format';
 import { useAuthStore } from '@/store/auth.store';
 
 type KindFilter = 'all' | 'school' | 'kindergarten';
@@ -123,6 +128,7 @@ export function SimulationPage() {
   const [editing, setEditing] = useState<SimulationRow | null>(null);
   const [confirmRandom, setConfirmRandom] = useState(false);
   const [seedOpen, setSeedOpen] = useState(false);
+  const [removalOpen, setRemovalOpen] = useState(false);
 
   const query = useQuery({
     queryKey: qk.simulation,
@@ -236,15 +242,24 @@ export function SimulationPage() {
         title="Boshqarish"
         subtitle="Kotyollarning graduslari va aloqasi — o‘zgarish xarita, dashboard va XAVF ga darhol tushadi"
         actions={
-          items.length > 0 ? (
+          <>
             <Button
-              variant="secondary"
-              icon={<Shuffle className="size-4" />}
-              onClick={() => setConfirmRandom(true)}
+              variant="ghost"
+              icon={<Trash2 className="size-4" />}
+              onClick={() => setRemovalOpen(true)}
             >
-              Tasodifiy taqsimlash
+              Demo obyektlarni olib tashlash
             </Button>
-          ) : null
+            {items.length > 0 ? (
+              <Button
+                variant="secondary"
+                icon={<Shuffle className="size-4" />}
+                onClick={() => setConfirmRandom(true)}
+              >
+                Tasodifiy taqsimlash
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -409,6 +424,13 @@ export function SimulationPage() {
           </>
         }
       />
+
+      {removalOpen ? (
+        <RemovalModal
+          onClose={() => setRemovalOpen(false)}
+          onDone={refreshMonitoring}
+        />
+      ) : null}
 
       {seedOpen ? (
         <SeedModal
@@ -789,6 +811,266 @@ function SeedModal({
               </li>
             ))}
           </ul>
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
+// ─────────────────── Andijon demo ma'lumotlarini olib tashlash ───────────────────
+
+const KEPT_LABEL: Record<AndijonKeptReason, string> = {
+  existing: 'Oldindan bor — faqat demo plata uziladi',
+  real_data: 'Haqiqiy plata yoki o‘lchov bor — qoladi',
+};
+
+function RemovalTile({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg bg-[var(--surface-sunken)] px-3 py-2.5">
+      <div className="text-micro text-faint">{label}</div>
+      <div className="text-ui font-semibold tabular-nums text-strong">
+        {formatNumber(value)}
+      </div>
+    </div>
+  );
+}
+
+function RemovalCounts({ plan }: { plan: AndijonRemovalPlan }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <RemovalTile label="Demo qozonxona" value={plan.boilersRemoved.length} />
+      <RemovalTile label="Muassasa" value={plan.organizationsRemoved} />
+      <RemovalTile label="Sun’iy plata" value={plan.devices} />
+      <RemovalTile label="Soxta o‘lchov" value={plan.readings} />
+      <RemovalTile label="XAVF hodisasi" value={plan.incidents} />
+      <RemovalTile label="Ogohlantirish" value={plan.alerts} />
+    </div>
+  );
+}
+
+function KeptList({ plan }: { plan: AndijonRemovalPlan }) {
+  if (plan.boilersKept.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-meta font-medium text-ink">
+        Qoladigan haqiqiy qozonxonalar: {plan.boilersKept.length}
+      </p>
+      <ul className="flex flex-col rounded-lg ring-1 ring-[var(--border-subtle)]">
+        {plan.boilersKept.map((boiler, index) => (
+          <li
+            key={boiler.id}
+            className={cn(
+              'flex items-center justify-between gap-3 px-3 py-2',
+              index > 0 && 'border-t border-[var(--border-cell)]',
+            )}
+          >
+            <span className="min-w-0 truncate text-ui text-strong">
+              {boiler.name}
+            </span>
+            <Badge className={STATE_LABEL.real_device.chip}>
+              {KEPT_LABEL[boiler.reason]}
+            </Badge>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * OLIB TASHLASH OYNASI: avval aniq nima o'chishi va nima qolishi, keyin
+ * tasdiq. Ish serverda FONDA yuradi — oyna holatni so'rab turadi.
+ *
+ * ⚠️ Faqat shu oynada boshlangan (yoki hozir yurayotgan) ish natijasi
+ * ko'rsatiladi: avvalgi kungi «tayyor» natija yangi rejani yashirmasin.
+ */
+function RemovalModal({
+  onClose,
+  onDone,
+}: {
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [totalReadings, setTotalReadings] = useState(0);
+  const reported = useRef<string | null>(null);
+
+  const state = useQuery({
+    queryKey: qk.simulationAndijonRemoval,
+    queryFn: () => get<AndijonRemovalState>(API.simulation.andijonRemoval),
+    refetchInterval: (query) =>
+      query.state.data?.job?.state === 'running' ? 2000 : false,
+  });
+
+  const plan = state.data?.plan ?? null;
+  const job = state.data?.job ?? null;
+  const ownJob =
+    job && (job.state === 'running' || job.startedAt === startedAt)
+      ? job
+      : null;
+  const running = ownJob?.state === 'running';
+
+  const start = useMutation({
+    mutationFn: () => post<AndijonRemovalJob>(API.simulation.andijonRemoval),
+    onSuccess: (started) => {
+      setStartedAt(started.startedAt);
+      queryClient.setQueryData<AndijonRemovalState>(
+        qk.simulationAndijonRemoval,
+        (old) => (old ? { ...old, job: started } : old),
+      );
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  useEffect(() => {
+    if (ownJob?.state !== 'done' || reported.current === ownJob.startedAt) {
+      return;
+    }
+    reported.current = ownJob.startedAt;
+    toast.success(
+      `Demo ma’lumotlar olib tashlandi: ${ownJob.report?.boilersRemoved.length ?? 0} ta qozonxona`,
+    );
+    onDone();
+  }, [ownJob, onDone]);
+
+  const nothing =
+    !plan ||
+    plan.boilersRemoved.length +
+      plan.organizationsRemoved +
+      plan.devices +
+      plan.readings +
+      plan.incidents +
+      plan.alerts ===
+      0;
+
+  const confirm = () => {
+    setTotalReadings(plan?.readings ?? 0);
+    start.mutate();
+  };
+
+  const report = ownJob?.state === 'done' ? ownJob.report : null;
+
+  return (
+    <Modal
+      open
+      onClose={running || start.isPending ? () => undefined : onClose}
+      title="Andijon demo ma’lumotlarini olib tashlash"
+      description={
+        plan
+          ? `${plan.district}: faqat demo kod qo‘shgan ma’lumotlar`
+          : 'Ro‘yxat tayyorlanmoqda…'
+      }
+      size="md"
+      footer={
+        report ? (
+          <Button variant="primary" onClick={onClose}>
+            Yopish
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              onClick={onClose}
+              disabled={running || start.isPending}
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              variant="danger"
+              icon={<Trash2 className="size-4" />}
+              loading={running || start.isPending}
+              disabled={nothing && !running}
+              onClick={confirm}
+            >
+              {running
+                ? 'O‘chirilmoqda…'
+                : ownJob?.state === 'failed'
+                  ? 'Qayta urinish'
+                  : nothing
+                    ? 'O‘chiriladigani yo‘q'
+                    : 'Ha, demo ma’lumotlarni o‘chirish'}
+            </Button>
+          </>
+        )
+      }
+    >
+      {state.isLoading ? (
+        <Skeleton className="h-64" />
+      ) : state.isError ? (
+        <ErrorState
+          message={errorMessage(state.error)}
+          onRetry={() => void state.refetch()}
+        />
+      ) : report ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-meta font-medium text-ok-700 dark:text-ok-300">
+            Tayyor. Quyidagilar o‘chirildi:
+          </p>
+          <RemovalCounts plan={report} />
+          <KeptList plan={report} />
+        </div>
+      ) : running && ownJob ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-meta font-medium text-brand-600 dark:text-brand-300">
+            O‘chirilmoqda — oynani yopmang. Soxta o‘lchovlar:{' '}
+            <span className="tabular-nums">
+              {formatNumber(ownJob.readingsDeleted)}
+              {totalReadings ? ` / ${formatNumber(totalReadings)}` : ''}
+            </span>
+          </p>
+          <Skeleton className="h-2" />
+        </div>
+      ) : plan ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-meta text-muted">
+            Faqat demo kod qo‘shgan narsalar o‘chadi va faqat {plan.district}
+            da. Haqiqiy qozonxonalar, ularning platalari va graduslari qoladi;
+            boshqa tumanlarga tegilmaydi.{' '}
+            <span className="font-medium text-danger-600 dark:text-danger-400">
+              Bu amalni ortga qaytarib bo‘lmaydi.
+            </span>
+          </p>
+          {ownJob?.state === 'failed' ? (
+            <p className="text-meta font-medium text-danger-600">
+              {ownJob.error}
+            </p>
+          ) : null}
+          {nothing ? (
+            <p className="rounded-lg bg-[var(--surface-sunken)] px-3 py-2.5 text-ui text-ink">
+              Demo ma’lumot qolmagan.
+            </p>
+          ) : (
+            <RemovalCounts plan={plan} />
+          )}
+          {plan.outsideDistrict > 0 ? (
+            <p className="text-meta font-medium text-warn-700 dark:text-warn-300">
+              {plan.district}dan tashqarida {plan.outsideDistrict} ta mos yozuv
+              bor — ularga tegilmaydi.
+            </p>
+          ) : null}
+          <KeptList plan={plan} />
+          {plan.boilersRemoved.length > 0 ? (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-meta font-medium text-ink">
+                O‘chiriladigan demo qozonxonalar
+              </p>
+              <ul className="flex max-h-[30vh] flex-col overflow-y-auto rounded-lg ring-1 ring-[var(--border-subtle)]">
+                {plan.boilersRemoved.map((boiler, index) => (
+                  <li
+                    key={boiler.id}
+                    className={cn(
+                      // ⚠️ shrink-0: `truncate` bilan flex qator qisqarib, matn qirqilardi.
+                      'shrink-0 truncate px-3 py-2 text-ui text-strong',
+                      index > 0 && 'border-t border-[var(--border-cell)]',
+                    )}
+                  >
+                    {boiler.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </Modal>
