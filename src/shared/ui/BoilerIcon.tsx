@@ -34,6 +34,11 @@ import boiler3d180 from '@/assets/map/boiler-3d-180.webp';
  *
  * ⚠️⚠️ BITTA manba: menyu, KPI, kotyollar sahifasi va xarita pini shu
  * fayldan oladi — ikki joyda chizilsa, birinchi tuzatishdayoq ajralib ketardi.
+ *
+ * ⚠️⚠️ HOZIR ZAXIRADA (2026-12-22 dan joriy belgi — termometr). Ekranlar bu
+ * faylni to'g'ridan-to'g'ri emas, `KotyolBelgi.tsx` orqali oladi; shu 3D
+ * qozonni qaytarish uchun o'sha yerdagi `KOTYOL_BELGI` ni 'qozon3d' qiling.
+ * Fayl, rasmlar (`assets/map/boiler-3d-*.webp`) va CSS ataylab o'chirilmagan.
  */
 
 /*
@@ -75,7 +80,9 @@ const BOILER_3D_SOURCES: Array<[string, number]> = [
   [boiler3d138, 68],
   [boiler3d180, 88],
 ];
-const BOILER_3D_SRCSET = BOILER_3D_SOURCES.map(([url, w]) => `${url} ${w}w`).join(', ');
+const BOILER_3D_SRCSET = BOILER_3D_SOURCES.map(
+  ([url, w]) => `${url} ${w}w`,
+).join(', ');
 
 /** Zaxira manba (srcset'ni bilmaydigan muhit uchun). */
 export const BOILER_3D_URL: string = boiler3d120;
@@ -95,7 +102,13 @@ export function boiler3dImg(height: number): string {
 }
 
 /** 3D qozon — React (KPI, kotyollar sahifasi). `size` — BO'YI, px. */
-export function Boiler3D({ size = 32, className }: { size?: number; className?: string }) {
+export function Boiler3D({
+  size = 32,
+  className,
+}: {
+  size?: number;
+  className?: string;
+}) {
   const width = boiler3dWidth(size);
   return (
     <img

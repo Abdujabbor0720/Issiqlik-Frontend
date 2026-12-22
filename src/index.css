@@ -1089,8 +1089,9 @@
   transform: none;
 }
 
-/* ───────── Kotyol pini (tuman ko'rinishi) — RAMKASIZ 3D qozon ─────────
-   Qozonning o'zi xaritada TIK turadi (3D render, shaffof fon), holat —
+/* ───────── Kotyol pini (tuman ko'rinishi) — RAMKASIZ belgi ─────────
+   Belgi (termometr yoki zaxiradagi 3D qozon — `KotyolBelgi.tsx`) xaritada
+   TIK turadi (shaffof fon), holat —
    ostidagi YER ELLIPSIDA: nurli dog' + halqa. Ramka/plitka yo'q: obyekt
    «belgi ichidagi rasm» emas, joyida turgan qozon bo'lib ko'rinadi.
    --h — qozon bo'yi, --w — yer ellipsi eni (`pinMetrics`). */
@@ -1167,7 +1168,8 @@
 .iss-pin__temp {
   position: absolute;
   top: calc(var(--h) * 0.22);
-  left: calc(50% + var(--h) * 0.29);
+  /* Belgi eniga bog'liq (`--bw`): termometr ham, 3D qozon ham. */
+  left: calc(50% + var(--bw) * 0.5 + 3px);
   padding: 1px 6px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -1225,6 +1227,276 @@
 }
 .iss-pin__sonar.is-late {
   animation-delay: calc(var(--delay, 0s) + 1.3s);
+}
+
+/* ───────── KOTYOL BELGISI: TERMOMETR (`Thermometer.tsx`) ─────────
+   Ma'lumot FAQAT o'ramada: --lvl (simob darajasi 0…1), --tc (harorat
+   rangi), data-trend (up | down | flat), data-state (live | none | offline).
+   ⚠️ `@property` bilan ro'yxatdan o'tgan: --lvl ning O'ZI silliq o'zgaradi
+   va simob ham, shkala chiziqlari ham har kadrda AYNI qiymatni o'qiydi —
+   chiziq simob unga yetgan lahzada yonadi (alohida kechikish hisoblanmaydi).
+   Daraja o'zgarishi — holat halqasi (`.iss-ring__arc`) bilan AYNI vaqt va
+   egri chiziq: dashboard'da ikkalasi birga suriladi.
+   ⚠️ DOIMIY harakat FAQAT isish / sovishda: tinch qozonda belgi
+   qimirlamaydi — nazorat ekrani kun bo'yi ochiq turadi va «tinmay
+   o'ynayotgan» belgi asabiy ko'rinardi. */
+@property --lvl {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --tc {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8494a9;
+}
+.iss-thermo {
+  /* Strelkalar: tinch holatda rasmdagidek ikki tusli kulrang; isishda
+     issiqlik urg'usi, sovishda termal shkalaning sovuq ko'ki. */
+  --th-heat: var(--color-heat-500);
+  --th-cool: #2fa8f0;
+  --th-up: #b3becd;
+  --th-down: #6a778b;
+  --th-tick: #95a3b5;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  line-height: 0;
+  transition:
+    --lvl 0.9s var(--ease-out-expo),
+    --tc 0.9s var(--ease-out-expo);
+  /* Birinchi chiqish: simob kolbadan ko'tarilib to'ladi. */
+  animation: iss-thermo-fill 1.4s var(--ease-out-expo) var(--th-delay, 0s)
+    backwards;
+}
+.iss-thermo.no-intro {
+  animation: none;
+}
+.iss-thermo > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+@keyframes iss-thermo-fill {
+  from {
+    --lvl: 0;
+  }
+}
+.iss-thermo .th-tick {
+  fill: none;
+  stroke: var(--th-tick);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+.iss-thermo .th-tick.is-major {
+  stroke-width: 1.7;
+}
+.iss-thermo .th-tick.is-on {
+  stroke: var(--tc);
+  /* Deyarli zinapoya: oraliq juda tor (0,005). Kengroq bo'lsa, simob
+     cho'qqisi chiziq yonida TO'XTAGANDA chiziq yarim yonib (loyqa tus)
+     qolardi. Harakat paytida esa simob o'tgan lahzada yonadi. */
+  opacity: clamp(0, calc((var(--lvl) - var(--at)) * 200), 1);
+}
+.iss-thermo .th-glass {
+  /* Ingichka to'q kontur — och xaritada ham shisha chegarasi yo'qolmaydi. */
+  stroke: rgb(16 30 50 / 0.42);
+  stroke-width: 0.9;
+}
+.iss-thermo .th-groove {
+  fill: rgb(20 36 58 / 0.14);
+}
+.iss-thermo .th-liq {
+  fill: var(--tc);
+  /* O'sha rangning to'qroq tusi — och sariq (40–45°) simob ham och shisha
+     va och xarita ustida chegarasini yo'qotmaydi. */
+  stroke: color-mix(in oklab, var(--tc) 70%, #000);
+  stroke-width: 0.6;
+}
+/* ⚠️ 40px — `Thermometer.tsx` dagi COLUMN_SPAN (SVG birligi). */
+.iss-thermo .th-col {
+  transform: translateY(calc((1 - var(--lvl)) * 40px));
+}
+.iss-thermo .th-meniscus {
+  fill: #fff;
+  opacity: 0.5;
+}
+.iss-thermo .th-shine {
+  fill: #fff;
+  opacity: 0.7;
+}
+.iss-thermo .th-shine.is-spot {
+  opacity: 0.9;
+}
+.iss-thermo .th-flow {
+  opacity: 0;
+}
+.iss-thermo .th-arrow {
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transition:
+    fill 0.4s ease,
+    stroke 0.4s ease,
+    opacity 0.4s ease;
+}
+.iss-thermo .th-up {
+  fill: var(--th-up);
+  stroke: var(--th-up);
+}
+.iss-thermo .th-down {
+  fill: var(--th-down);
+  stroke: var(--th-down);
+}
+.iss-thermo .th-echo {
+  opacity: 0;
+}
+.iss-thermo[data-trend='up'] .th-up {
+  fill: var(--th-heat);
+  stroke: var(--th-heat);
+}
+.iss-thermo[data-trend='down'] .th-down {
+  fill: var(--th-cool);
+  stroke: var(--th-cool);
+}
+.iss-thermo[data-trend='up'] .th-down:not(.th-echo),
+.iss-thermo[data-trend='down'] .th-up:not(.th-echo) {
+  opacity: 0.3;
+}
+/* Aloqa yo'q — belgi «so'ngan»; o'lchov yo'q — strelkalar xira. */
+.iss-thermo[data-state='offline'] > svg {
+  filter: grayscale(0.9) brightness(0.94);
+}
+/* ⚠️ `:not(.th-echo)` — aks strelkalar yashirin qolsin: usiz bu qoida
+   (o'ziga xosligi yuqoriroq) ularni ham 50% ga ochib, asosiy strelka ustiga
+   ikkinchi qatlam qo'yardi va xiralik ko'zlangandan to'qroq chiqardi. */
+.iss-thermo[data-state='offline'] .th-arrow:not(.th-echo),
+.iss-thermo[data-state='none'] .th-arrow:not(.th-echo) {
+  opacity: 0.5;
+}
+/* ⚠️ Harakat faqat «harakatni kamaytirish» so'ralmagan bo'lsa: strelka
+   yo'nalish bo'yicha tebranadi, ortidan «aks» chiqib so'nadi, simob ichida
+   yorug' oqim yuqoriga (isish) yoki pastga (sovish) yuguradi. Uchalasi bir
+   davrda (2,4 s) — bitta nafas bo'lib ko'rinadi. */
+@media (prefers-reduced-motion: no-preference) {
+  .iss-thermo[data-trend='up'] .th-up:not(.th-echo) {
+    animation: iss-thermo-nudge-up 2.4s var(--ease-in-out-sine) infinite;
+  }
+  .iss-thermo[data-trend='up'] .th-up.th-echo {
+    animation: iss-thermo-echo-up 2.4s var(--ease-out-quint) infinite;
+  }
+  .iss-thermo[data-trend='up'] .th-flow {
+    animation: iss-thermo-flow-up 2.4s var(--ease-in-out-sine) infinite;
+  }
+  .iss-thermo[data-trend='down'] .th-down:not(.th-echo) {
+    animation: iss-thermo-nudge-down 2.4s var(--ease-in-out-sine) infinite;
+  }
+  .iss-thermo[data-trend='down'] .th-down.th-echo {
+    animation: iss-thermo-echo-down 2.4s var(--ease-out-quint) infinite;
+  }
+  .iss-thermo[data-trend='down'] .th-flow {
+    animation: iss-thermo-flow-down 2.4s var(--ease-in-out-sine) infinite;
+  }
+}
+@keyframes iss-thermo-nudge-up {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-1.6px);
+  }
+}
+@keyframes iss-thermo-nudge-down {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(1.6px);
+  }
+}
+@keyframes iss-thermo-echo-up {
+  0% {
+    opacity: 0.75;
+    transform: translateY(0);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+@keyframes iss-thermo-echo-down {
+  0% {
+    opacity: 0.75;
+    transform: translateY(0);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+@keyframes iss-thermo-flow-up {
+  0% {
+    opacity: 0;
+    transform: translateY(44px);
+  }
+  30% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes iss-thermo-flow-down {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  30% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(44px);
+  }
+}
+
+/* Bir rangli (menyu): simob yarmigacha; band ustiga kelganda yoki band
+   faol bo'lganda to'ladi, ↑ strelka sal ko'tariladi. Menyu kun davomida
+   ko'p bosiladi — shuning uchun qisqa (0,3 s, menyudagi qolgan harakat
+   bilan AYNI) va sezilar-sezilmas. */
+.iss-thermo-mono .thm-merc {
+  stroke-dasharray: 0.55 1;
+  transition: stroke-dasharray 0.3s var(--ease-out-expo);
+}
+.iss-thermo-mono .thm-up {
+  transition: transform 0.3s var(--ease-out-expo);
+}
+[aria-current='page'] .iss-thermo-mono .thm-merc {
+  stroke-dasharray: 1 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .iss-thermo-mono .thm-merc {
+    stroke-dasharray: 1 1;
+  }
+  .group:hover .iss-thermo-mono .thm-up {
+    transform: translateY(-1px);
+  }
+}
+
+/* Pin ichida — tik turgan termometr (o'lchami `pinMetrics`). */
+.iss-pin__head .iss-thermo {
+  display: block;
 }
 
 /* ───────── Viloyat ko'rinishi: «ishlamayapti» sonari ───────── */
@@ -1389,6 +1661,15 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* Termometr: simob sakramasdan darhol joyida, rang esa yumshoq
+     almashadi (rang — tushunish uchun, harakat emas). */
+  .iss-thermo {
+    animation: none;
+    transition: --tc 0.4s ease;
+  }
+  .iss-thermo-mono * {
+    transition: none !important;
+  }
   .iss-card,
   .iss-dbadge__disc,
   .iss-ring__arc,
