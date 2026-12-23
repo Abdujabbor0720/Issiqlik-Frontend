@@ -16,6 +16,7 @@ import { errorMessage, get, put } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
 import type { SystemSettings } from '@/shared/api/types';
 import { BOILER_STATUS, ROOM_CONDITION } from '@/shared/constants/status';
+import { useLiveRefreshHold } from '@/shared/hooks/useLiveRefresh';
 import {
   Button,
   Card,
@@ -49,6 +50,22 @@ interface FormState {
   seasonLabel: string;
 }
 
+function toFormState(data: SystemSettings): FormState {
+  return {
+    activeMinC: String(data.activeMinC),
+    mediumMinC: String(data.mediumMinC),
+    criticalMinC: String(data.criticalMinC),
+    overheatC: String(data.overheatC),
+    offlineAfterMinutes: String(data.offlineAfterMinutes),
+    normTemperature: String(data.normTemperature),
+    roomMinC: String(data.roomMinC),
+    roomNormC: String(data.roomNormC),
+    roomSampleMinutes: String(data.roomSampleMinutes),
+    retentionDays: String(data.retentionDays),
+    seasonLabel: data.seasonLabel ?? '',
+  };
+}
+
 /**
  * TIZIM SOZLAMALARI.
  *
@@ -76,21 +93,23 @@ export function SettingsPage() {
   });
 
   useEffect(() => {
-    if (!query.data) return;
-    setForm({
-      activeMinC: String(query.data.activeMinC),
-      mediumMinC: String(query.data.mediumMinC),
-      criticalMinC: String(query.data.criticalMinC),
-      overheatC: String(query.data.overheatC),
-      offlineAfterMinutes: String(query.data.offlineAfterMinutes),
-      normTemperature: String(query.data.normTemperature),
-      roomMinC: String(query.data.roomMinC),
-      roomNormC: String(query.data.roomNormC),
-      roomSampleMinutes: String(query.data.roomSampleMinutes),
-      retentionDays: String(query.data.retentionDays),
-      seasonLabel: query.data.seasonLabel ?? '',
-    });
+    if (query.data) setForm(toFormState(query.data));
   }, [query.data]);
+
+  /*
+   * ⚠️⚠️ SAQLANMAGAN O'ZGARISH BOR — fon yangilanishi to'xtaydi. Forma
+   * yuqoridagi effekt bilan serverdan to'ldiriladi: shu paytda boshqa
+   * administrator sozlamani saqlasa, 5 soniyalik yangilanish yozilgan
+   * qiymatlarni jimgina almashtirib qo'yardi.
+   */
+  const saved = query.data ? toFormState(query.data) : null;
+  const dirty =
+    form !== null &&
+    saved !== null &&
+    (Object.keys(saved) as Array<keyof FormState>).some(
+      (key) => saved[key] !== form[key],
+    );
+  useLiveRefreshHold(dirty);
 
   const mutation = useMutation({
     mutationFn: (payload: FormState) =>

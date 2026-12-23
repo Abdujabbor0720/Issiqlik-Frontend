@@ -7,6 +7,7 @@ import { API, qk } from '@/shared/api/endpoints';
 import type { AlertSeverity, EscalationRule } from '@/shared/api/types';
 import { AUDIENCE_LABELS } from '@/shared/constants/incident';
 import { ALERT_SEVERITY } from '@/shared/constants/status';
+import { useLiveRefreshHold } from '@/shared/hooks/useLiveRefresh';
 import {
   Button,
   Card,
@@ -59,6 +60,10 @@ export function EscalationRulesTab() {
   useEffect(() => {
     if (query.data && !dirty) setRows(query.data);
   }, [query.data, dirty]);
+
+  /* ⚠️ Saqlanmagan qoidalar bor — fon yangilanishi ham kutadi (ro'yxat
+     yuqoridagi effekt bilan serverdan to'ldiriladi). */
+  useLiveRefreshHold(dirty);
 
   const save = useMutation({
     mutationFn: () =>
