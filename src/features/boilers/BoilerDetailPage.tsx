@@ -181,7 +181,7 @@ export function BoilerDetailPage() {
             <ArrowLeft className="size-4 transition-transform duration-300 ease-out-expo group-hover:-translate-x-0.5" />
           </Link>
         }
-        eyebrow={`Kotyol kartasi${
+        eyebrow={`Kotyol kartasi${boiler.seqNo ? ` · №${boiler.seqNo}` : ''}${
           boiler.district ? ` · ${boiler.district.shortName}` : ''
         }`}
         title={boilerName(boiler.organization?.name, boiler.lotNumber)}

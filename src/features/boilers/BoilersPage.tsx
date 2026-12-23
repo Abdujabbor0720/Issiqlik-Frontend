@@ -98,7 +98,10 @@ export function BoilersPage() {
       ...districtParams(districtId),
       ...(statuses.length ? { statuses: statuses.join(',') } : {}),
       ...(includeArchived ? { includeArchived: true } : {}),
-      sortBy: 'createdAt',
+      /* ⚠️ «№» bo'yicha (yangisi tepada), `createdAt` emas: Excel import
+         bir tranzaksiyada yozadi va undagi qozonxonalarning vaqti bir xil —
+         vaqt bo'yicha ular sahifadan sahifaga tartibsiz sakrardi. */
+      sortBy: 'seqNo',
       sortOrder: 'DESC' as const,
     }),
     [page, debouncedSearch, districtId, statuses, includeArchived],
@@ -268,7 +271,7 @@ export function BoilersPage() {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Lot raqami, tashkilot, firma, manzil…"
+              placeholder="№, lot raqami, tashkilot, firma, manzil…"
               leading={<Search className="size-4" />}
             />
           </div>
@@ -393,6 +396,9 @@ export function BoilersPage() {
             <Table>
               <thead>
                 <tr>
+                  <Th align="right" className="w-12">
+                    №
+                  </Th>
                   <Th>Tuman / shahar</Th>
                   <Th>Lot raqami</Th>
                   <Th>DXSH firma</Th>
@@ -413,6 +419,14 @@ export function BoilersPage() {
                     onClick={() => navigate(`/boilers/${boiler.id}`)}
                     className={cn(boiler.isArchived && 'opacity-60')}
                   >
+                    {/* ⚠️ Tartib raqami serverdan (`seqNo`) — sahifadagi qator
+                        indeksi EMAS: filtr va sahifalash uni o'zgartirmaydi. */}
+                    <Td
+                      align="right"
+                      className="font-mono text-ui whitespace-nowrap text-muted tabular-nums"
+                    >
+                      {boiler.seqNo ?? '—'}
+                    </Td>
                     <Td className="whitespace-nowrap text-muted">
                       {boiler.district?.shortName ?? '—'}
                     </Td>

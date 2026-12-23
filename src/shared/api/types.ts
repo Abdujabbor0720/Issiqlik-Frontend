@@ -296,6 +296,11 @@ export interface BoilerDeleteResult {
 
 export interface Boiler {
   id: string;
+  /**
+   * Tartib raqami («№») — qo'shilgan navbati (1, 2, 3…). Bazada avtomat
+   * beriladi, tahrirlanmaydi va qayta ishlatilmaydi.
+   */
+  seqNo: number;
   createdAt: string;
   updatedAt: string;
   districtId: string;
