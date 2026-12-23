@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { errorMessage, get, getPaged, patch, post } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
@@ -7,11 +7,14 @@ import type {
   Boiler,
   CatalogItem,
   DeviceRow,
-  DistrictOption,
   FuelType,
 } from '@/shared/api/types';
 import { FUEL_LABELS } from '@/shared/constants/status';
 import { Button, Field, Input, Modal, Select, Textarea } from '@/shared/ui';
+import {
+  useDistrictCatalog,
+  useDistricts,
+} from '@/shared/hooks/useCatalogOptions';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { cn } from '@/shared/utils/cn';
 import { formatRelativeUz } from '@/shared/utils/date';
@@ -175,12 +178,9 @@ export function BoilerFormModal({
     setErrors({});
   }, [open, boiler, user]);
 
-  const districts = useQuery({
-    queryKey: qk.districts,
-    queryFn: () => get<DistrictOption[]>(API.geo.districts),
-    staleTime: 60 * 60 * 1000,
-    enabled: open,
-  });
+  const districts = useDistricts(open);
+  const selectedDistrict =
+    districts.data?.find((item) => item.id === form.districtId) ?? null;
 
   /*
    * ⚠️ Uchta `useQuery` ALOHIDA yozilgan, yordamchi funksiya ichida
@@ -199,15 +199,39 @@ export function BoilerFormModal({
     enabled: open,
   });
 
-  const organizations = useQuery({
-    queryKey: qk.catalog('organizations', 'form'),
-    queryFn: () =>
-      get<CatalogItem[]>(API.catalogs.list('organizations'), {
-        params: { limit: 200 },
-      }),
-    staleTime: 10 * 60 * 1000,
-    enabled: open,
-  });
+  /*
+   * ⚠️⚠️ MUASSASA — FAQAT TANLANGAN TUMANDAN. «1-maktab» har tumanda bor
+   * (nom faqat tuman ichida yagona): ilgari butun katalog (200 tasi)
+   * kelardi va ro'yxatda bir nechta «1-maktab» turardi. Boshqa tumanniki
+   * tanlansa server baribir rad etardi (`assertOrganizationInDistrict`).
+   * Tuman tanlanmaguncha so'ralmaydi.
+   */
+  const organizations = useDistrictCatalog(
+    'organizations',
+    selectedDistrict?.key,
+    open,
+  );
+  /*
+   * ⚠️ Tahrirlashda joriy muassasa ro'yxatda bo'lmasa ham (arxivlangan
+   * yoki 200 dan keyin) tanlov sifatida qoladi — aks holda maydon
+   * «Tanlanmagan» bo'lib ko'rinardi, saqlashda esa eski id ketardi.
+   */
+  const organizationOptions = useMemo(() => {
+    const items = (organizations.data ?? []).map((item) => ({
+      id: item.id,
+      name: item.name,
+    }));
+    const current =
+      boiler?.organization &&
+      boiler.organization.id === form.organizationId &&
+      boiler.districtId === form.districtId
+        ? boiler.organization
+        : null;
+    if (current && !items.some((item) => item.id === current.id)) {
+      items.unshift({ id: current.id, name: current.name });
+    }
+    return items;
+  }, [organizations.data, boiler, form.organizationId, form.districtId]);
 
   const objectTypes = useQuery({
     queryKey: qk.catalog('object-types', 'form'),
@@ -431,12 +455,17 @@ export function BoilerFormModal({
                   onChange={(event) => {
                     const districtId = event.target.value;
                     /*
-                     * ⚠️ Modul tanlovi tozalanadi: u avvalgi tuman moduli
-                     * bo'lishi mumkin va server uni rad etardi.
+                     * ⚠️ Muassasa va modul tanlovi tozalanadi: ular avvalgi
+                     * tumanniki va server ularni rad etardi. «Yangi
+                     * muassasa» qoladi — u yangi tumanda yaratiladi.
                      */
                     setForm((prev) => ({
                       ...prev,
                       districtId,
+                      organizationId:
+                        prev.organizationId === NEW_ORGANIZATION
+                          ? NEW_ORGANIZATION
+                          : '',
                       existingDeviceId: '',
                     }));
                   }}
@@ -501,8 +530,20 @@ export function BoilerFormModal({
                   onChange={(event) =>
                     set('organizationId', event.target.value)
                   }
+                  disabled={!form.districtId}
+                  title={
+                    !form.districtId
+                      ? 'Muassasalar tuman bo‘yicha — avval tumanni tanlang'
+                      : undefined
+                  }
                 >
-                  <option value="">Tanlanmagan</option>
+                  <option value="">
+                    {!form.districtId
+                      ? 'Avval tumanni tanlang'
+                      : organizations.isPending
+                        ? 'Yuklanmoqda…'
+                        : 'Tanlanmagan'}
+                  </option>
                   {/*
                     ⚠️ Faqat YANGI kotyolda: tuman mas'ulida katalogni
                     boshqarish huquqi yo'q, lekin o'z binosi ro'yxatda
@@ -511,7 +552,7 @@ export function BoilerFormModal({
                   {!isEdit ? (
                     <option value={NEW_ORGANIZATION}>+ Yangi muassasa…</option>
                   ) : null}
-                  {(organizations.data ?? []).map((item) => (
+                  {organizationOptions.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
@@ -526,7 +567,7 @@ export function BoilerFormModal({
                   label="Yangi muassasa nomi"
                   required
                   error={errors.newOrganizationName}
-                  hint="Ro‘yxatda shunday nom bo‘lsa — o‘sha ishlatiladi, nusxa yaratilmaydi"
+                  hint="Shu tumanda shunday nom bo‘lsa — o‘sha ishlatiladi, nusxa yaratilmaydi"
                 >
                   {(id) => (
                     <Input
