@@ -66,10 +66,10 @@ src/
 ├── shared/
 │   ├── api/        # axios mijoz (token yangilash), endpointlar, tiplar
 │   ├── constants/  # holat meta'si, menyu
-│   ├── hooks/      # useRealtime (WebSocket), useDebounce
+│   ├── hooks/      # useRealtime (WebSocket), useLiveRefresh (5 s), useDebounce
 │   ├── ui/         # Card, StatCard, Button, Field, Table, Modal…
 │   └── utils/      # cn, sana (o'zbekcha), son formati
-├── store/          # auth, filters (tanlangan tumanlar), ui (mavzu)
+├── store/          # auth, filters (tanlangan tumanlar), ui (mavzu), liveRefresh
 └── features/
     ├── auth        dashboard     map
     ├── boilers     devices       alerts
@@ -104,6 +104,40 @@ qayta olib bo'lmaydi — faqat yangisini generatsiya qilish mumkin.
 | Token yangilash — **bitta va'da** | Dashboard 8 ta parallel so'rov yuboradi; har biri alohida `refresh` yuborsa, rotatsiya tufayli 7 tasi tizimdan chiqarib yuborardi |
 | Sahifalar va xarita **lazy** | MapLibre (~285 KB gzip) faqat xarita chizilganda yuklanadi; login sahifasi va dashboard raqamlari uni kutmaydi |
 | Viloyatda kotyollar — **WebGL nuqta**, tumanda — HTML pin | 2000 ta DOM marker xaritani qotirardi; WebGL'da bu bitta chizish buyrug'i |
+| Fon yangilanishi — **bitta taymer** (`useLiveRefresh`), har so'rovda `refetchInterval` emas | TanStack taymerini «forma to'ldirilyapti» holatida to'xtatib bo'lmaydi — forma ochiq turganda ham ma'lumot almashib, yozilgani o'chib ketardi |
+
+### Fon yangilanishi (`useLiveRefresh`)
+
+Ekrandagi har bir so'rov **har 5 soniyada** jimgina qayta so'raladi:
+eski ma'lumot javob kelguncha qoladi, «yuklanmoqda» chiqmaydi.
+
+**To'xtaydi** (tahrir tugagach darhol yetishib olinadi):
+
+- **`Modal` ochiq** — sukut bo'yicha har bir oyna (forma). Ko'rish
+  oynasi (grafik, jarayon) — `<Modal liveRefresh>`;
+- **matn maydoni fokusda** — `input` (matn, son, parol…), `textarea`.
+  Qidiruv (`type="search"`), `select`, sana — filtr, ular to'xtatmaydi;
+- **sahifadagi saqlanmagan forma** — `useLiveRefreshHold(dirty)`
+  (Sozlamalar, Eskalatsiya qoidalari);
+- vkladka yashirin, internet yo'q, ma'lumot yozilmoqda (mutatsiya).
+
+Shu paytda kelgan WebSocket hodisasi ham so'rov yubormaydi — kesh
+«eskirgan» deb belgilanadi (`invalidateLive`). Yon paneldagi holat
+bloki «yangilanish to'xtatilgan» deb ko'rsatadi.
+
+**So'rov sozlamasi** — `useQuery({ meta: { liveRefresh } })`:
+
+| Qiymat | Ma'nosi |
+|---|---|
+| berilmagan | har 5 s; `staleTime` ≥ 60 s bo'lsa — ma'lumotnoma, yangilanmaydi |
+| `LIVE_REFRESH_HISTORY_MS` (60 s) | tarix grafiklari — og'ir `GROUP BY`, oxirgi bo'lak 5 s da o'zgarmaydi |
+| son (ms) | o'z oralig'i (xonalar — 60 s, xona tarixi — 5 daqiqa) |
+| `false` | fonda yangilanmaydi |
+
+⚠️ Server panel so'rovlarini **bir IP dan daqiqasiga 300 ta** bilan
+cheklaydi (`THROTTLE_LIMIT`). Bitta dashboard vkladkasi ≈ 140/daqiqa.
+429 kelsa oraliq `Retry-After` bo'yicha ortadi, server javob bermasa —
+ikki baravardan 60 soniyagacha.
 
 ---
 
