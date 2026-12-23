@@ -247,6 +247,7 @@ export function IncidentsPage() {
 
           <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_220px_180px]">
             <Input
+              type="search"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);

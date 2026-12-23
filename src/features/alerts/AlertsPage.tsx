@@ -174,6 +174,7 @@ export function AlertsPage() {
       <Card>
         <CardBody className="py-3">
           <Input
+            type="search"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);

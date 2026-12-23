@@ -262,6 +262,7 @@ export function BoilersPage() {
         <CardBody className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
           <div className="min-w-[220px] flex-1">
             <Input
+              type="search"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);

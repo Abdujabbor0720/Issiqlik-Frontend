@@ -187,6 +187,7 @@ export function ResponsiblePersonsPage() {
       <Card>
         <CardBody className="grid grid-cols-1 gap-2 py-3 md:grid-cols-[1fr_200px]">
           <Input
+            type="search"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);

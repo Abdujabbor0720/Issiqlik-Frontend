@@ -1527,6 +1527,7 @@ function RolloutModal({
               <div className="flex flex-col gap-1.5">
                 {targetType === 'devices' ? (
                   <Input
+                    type="search"
                     value={deviceSearch}
                     onChange={(event) => setDeviceSearch(event.target.value)}
                     placeholder="Identifikator, muassasa yoki lot…"

@@ -313,6 +313,7 @@ export function SimulationPage() {
             />
             <div className="min-w-[220px] flex-1">
               <Input
+                type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Muassasa nomi…"

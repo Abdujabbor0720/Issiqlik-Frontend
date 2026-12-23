@@ -215,6 +215,7 @@ export function DevicesPage() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-[220px] flex-1">
               <Input
+                type="search"
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);

@@ -172,6 +172,7 @@ export function UsersPage() {
           <span className="label-eyebrow mr-1 hidden md:inline">Filtr</span>
           <div className="min-w-[220px] flex-1">
             <Input
+              type="search"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
