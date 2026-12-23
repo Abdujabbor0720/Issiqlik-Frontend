@@ -171,6 +171,27 @@ export function DashboardPage() {
     queryFn: () => get<BrandRow[]>(API.dashboard.brands, { params }),
   });
 
+  /*
+   * ⚠️⚠️ Tugma faqat QO'LDA bosilganda aylanadi — `isFetching` bo'yicha
+   * EMAS: fon yangilanishi (5 s) ham so'rovni qayta yuboradi va tugma har
+   * 5 soniyada «yuklanmoqda» bo'lib miltillab turardi.
+   */
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshAll = (): void => {
+    if (refreshing) return;
+    setRefreshing(true);
+    void Promise.allSettled([
+      summaryQuery.refetch(),
+      districtsQuery.refetch(),
+      trendQuery.refetch(),
+      trend24Query.refetch(),
+      attentionQuery.refetch(),
+      brandsQuery.refetch(),
+      mapQuery.refetch(),
+      pointsQuery.refetch(),
+    ]).finally(() => setRefreshing(false));
+  };
+
   const summary = summaryQuery.data;
 
   return (
@@ -221,16 +242,8 @@ export function DashboardPage() {
                 <RefreshCw className="size-3.5 transition-transform duration-500 ease-out-expo group-hover/refresh:-rotate-180" />
               }
               className="group/refresh"
-              onClick={() => {
-                void summaryQuery.refetch();
-                void districtsQuery.refetch();
-                void trendQuery.refetch();
-                void trend24Query.refetch();
-                void attentionQuery.refetch();
-                void brandsQuery.refetch();
-                void mapQuery.refetch();
-              }}
-              loading={summaryQuery.isFetching}
+              onClick={refreshAll}
+              loading={refreshing}
             >
               Yangilash
             </Button>
