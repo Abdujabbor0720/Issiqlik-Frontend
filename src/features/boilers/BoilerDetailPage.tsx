@@ -23,6 +23,7 @@ import {
 } from 'recharts';
 import { errorMessage, get } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
+import { LIVE_REFRESH_HISTORY_MS } from '@/shared/hooks/useLiveRefresh';
 import type { Boiler, SeriesPoint } from '@/shared/api/types';
 import {
   BOILER_STATUS,
@@ -116,6 +117,8 @@ export function BoilerDetailPage() {
         },
       }),
     enabled: Boolean(id),
+    /* Tarix grafigi — daqiqada bir (`LIVE_REFRESH_HISTORY_MS`). */
+    meta: { liveRefresh: LIVE_REFRESH_HISTORY_MS },
   });
 
   if (boilerQuery.isLoading) {

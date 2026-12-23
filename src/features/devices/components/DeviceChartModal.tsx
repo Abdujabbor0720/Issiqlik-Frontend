@@ -18,6 +18,7 @@ import type {
   DeviceSeriesPoint,
 } from '@/shared/api/types';
 import { DEVICE_TYPE_META } from '@/shared/constants/device-type';
+import { LIVE_REFRESH_HISTORY_MS } from '@/shared/hooks/useLiveRefresh';
 import { Button, ErrorState, Modal, Segmented, Skeleton } from '@/shared/ui';
 import { cn } from '@/shared/utils/cn';
 import {
@@ -163,6 +164,8 @@ export function DeviceChartModal({
         },
       }),
     enabled: device !== null,
+    /* Tarix grafigi — daqiqada bir (`LIVE_REFRESH_HISTORY_MS`). */
+    meta: { liveRefresh: LIVE_REFRESH_HISTORY_MS },
   });
 
   const points = useMemo(() => query.data?.points ?? [], [query.data]);
@@ -184,6 +187,7 @@ export function DeviceChartModal({
     <Modal
       open={device !== null}
       onClose={onClose}
+      liveRefresh
       size="lg"
       title={device ? `${device.deviceId} — grafik` : 'Grafik'}
       description={

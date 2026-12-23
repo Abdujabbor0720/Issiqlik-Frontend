@@ -38,7 +38,6 @@ export function NotificationBell() {
       return { items: data.data, meta: data.meta };
     },
     enabled,
-    refetchInterval: 60_000,
   });
 
   const invalidate = () =>

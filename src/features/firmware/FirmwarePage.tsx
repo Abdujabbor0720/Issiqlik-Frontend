@@ -261,11 +261,11 @@ export function FirmwarePage() {
 
   const rollouts = useQuery({
     queryKey: qk.rollouts,
+    /* ⚠️ Tarqatish davomida holat o'zgarib turadi (fon yangilanishi,
+       5 s): qurilmalar har 30 daqiqada so'raydi va bu ekranda eskirgan
+       ma'lumot «tarqatish qotib qoldi» degan noto'g'ri xulosaga olib
+       kelardi. */
     queryFn: () => get<FirmwareRollout[]>(API.firmware.rollouts),
-    /* ⚠️ Tarqatish davomida holat o'zgarib turadi: qurilmalar har
-       30 daqiqada so'raydi va bu ekranda eskirgan ma'lumot
-       «tarqatish qotib qoldi» degan noto'g'ri xulosaga olib kelardi. */
-    refetchInterval: 30_000,
   });
 
   const blocks = useQuery({
@@ -1664,8 +1664,9 @@ function ProgressModal({
     queryFn: () =>
       get<RolloutProgress>(API.firmware.rolloutProgress(rollout?.id ?? '')),
     enabled: rollout !== null,
-    /* ⚠️ Faol tarqatishda jarayon o'zgarib turadi. */
-    refetchInterval: rollout?.status === 'active' ? 15_000 : false,
+    /* ⚠️ Faol tarqatishda jarayon o'zgarib turadi (fon yangilanishi);
+       tugagani endi o'zgarmaydi — qayta so'ralmaydi. */
+    meta: { liveRefresh: rollout?.status === 'active' ? undefined : false },
   });
 
   const data = query.data;
@@ -1674,6 +1675,7 @@ function ProgressModal({
     <Modal
       open={rollout !== null}
       onClose={onClose}
+      liveRefresh
       title={rollout ? `v${rollout.version} — jarayon` : 'Jarayon'}
       description={
         data

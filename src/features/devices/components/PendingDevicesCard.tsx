@@ -89,10 +89,9 @@ export function PendingDevicesCard({
       get<PendingDevice[]>(API.devices.pending, {
         params: { includeDismissed: true },
       }),
+    /* ⚠️ Fon yangilanishi (5 s): montajchi plata ulagach, administrator
+       uni darhol ko'rishi kerak. */
     enabled: can('devices.view'),
-    /* ⚠️ Daqiqada bir: montajchi plata ulagach, administrator uni
-       darhol ko'rishi kerak. */
-    refetchInterval: 60_000,
   });
 
   const invalidate = (): void => {

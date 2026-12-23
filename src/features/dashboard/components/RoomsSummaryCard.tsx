@@ -37,7 +37,6 @@ export function RoomsSummaryCard({
       get<RoomsSummary>(API.rooms.summary, {
         params: districtId ? { districtId } : {},
       }),
-    refetchInterval: 60_000,
   });
 
   const s = query.data;

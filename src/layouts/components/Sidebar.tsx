@@ -132,7 +132,6 @@ export function Sidebar({
         params: { limit: 1, states: 'open' },
       }),
     enabled: can('alerts.view'),
-    refetchInterval: 60_000,
   });
   const openAlerts = alerts?.meta.total ?? 0;
   const alertsText = openAlerts > 99 ? '99+' : formatNumber(openAlerts);
@@ -149,7 +148,6 @@ export function Sidebar({
         params: { limit: 1, statuses: 'new,acknowledged,in_progress' },
       }),
     enabled: can('incidents.view'),
-    refetchInterval: 60_000,
   });
   const activeIncidents = incidents?.meta.total ?? 0;
   const incidentsText =
@@ -601,7 +599,6 @@ function SystemPulse({
     queryKey: qk.summary(null),
     queryFn: () => get<DashboardSummary>(API.dashboard.summary),
     enabled: can('reports.view'),
-    refetchInterval: 60_000,
   });
 
   const meta = LINK_META[link];

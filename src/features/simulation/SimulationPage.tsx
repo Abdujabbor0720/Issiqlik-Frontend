@@ -133,9 +133,9 @@ export function SimulationPage() {
   const query = useQuery({
     queryKey: qk.simulation,
     queryFn: () => get<SimulationList>(API.simulation.list),
+    /* Harorat maqsadga daqiqalar ichida yetadi — jarayon fon yangilanishi
+       (5 s) bilan ko'rinib turadi. */
     enabled: allowed,
-    /* ⚠️ Harorat maqsadga daqiqalar ichida yetadi — jarayon ko'rinib tursin. */
-    refetchInterval: 10_000,
   });
 
   /** Monitoring ekranlari ham yangilansin — aks holda eski raqam turadi. */
@@ -899,6 +899,8 @@ function RemovalModal({
   const state = useQuery({
     queryKey: qk.simulationAndijonRemoval,
     queryFn: () => get<AndijonRemovalState>(API.simulation.andijonRemoval),
+    /* ⚠️ O'z taymeri — fon yangilanishidan (5 s) tezroq va faqat ish
+       bajarilayotganda: bu jarayon kuzatuvi, oynadagi forma emas. */
     refetchInterval: (query) =>
       query.state.data?.job?.state === 'running' ? 2000 : false,
   });

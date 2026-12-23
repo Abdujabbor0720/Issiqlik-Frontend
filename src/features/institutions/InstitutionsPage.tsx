@@ -72,7 +72,6 @@ export function InstitutionsPage() {
       get<GaugeBoard>(API.dashboard.gauges, {
         params: districtParams(districtId),
       }),
-    refetchInterval: 30_000,
   });
   const board = query.data;
   const items = useMemo(() => board?.items ?? [], [board]);

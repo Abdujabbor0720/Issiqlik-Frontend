@@ -25,6 +25,8 @@ export function useTelegramBot(enabled = true) {
      * ⚠️ Server endigina ishga tushgan bo'lsa bot hali Telegram'ga ulanmagan
      * (`botUsername: null`). Bu holat 5 daqiqa keshda qolmasin — bot
      * yoqilgan-u nomi yo'q ekan, qisqa oraliqda qayta so'raladi.
+     * ⚠️ O'z taymeri: uzun `staleTime` tufayli fon yangilanishi bu
+     * so'rovni ma'lumotnoma deb biladi va so'ramaydi.
      */
     refetchInterval: (query) =>
       query.state.data?.enabled && !query.state.data.botUsername

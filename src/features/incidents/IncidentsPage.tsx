@@ -94,14 +94,12 @@ export function IncidentsPage() {
     queryKey: qk.incidents(params),
     queryFn: () => getPaged<IncidentListItem>(API.incidents.list, { params }),
     placeholderData: (previous) => previous,
-    // ⚠️ Realtime bor, lekin uzilishi mumkin — bu ekranda eskirgan ma'lumot eng qimmat.
-    refetchInterval: 60_000,
+    // ⚠️ Realtime bor, lekin uzilishi mumkin — fon yangilanishi (5 s) zaxira.
   });
 
   const summary = useQuery({
     queryKey: qk.incidentSummary(null),
     queryFn: () => get<IncidentSummary>(API.incidents.summary),
-    refetchInterval: 60_000,
   });
 
   const items = list.data?.items ?? [];

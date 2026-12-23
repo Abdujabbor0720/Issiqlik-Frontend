@@ -128,9 +128,9 @@ export function DevicesPage() {
     queryKey: qk.devices(params),
     queryFn: (): Promise<Paged<DeviceRow>> =>
       getPaged<DeviceRow>(API.devices.list, { params }),
+    /* ⚠️ «Onlayn» 5 daqiqalik chegara — ro'yxat fon yangilanishi (5 s)
+       bilan yangilanib turadi. */
     placeholderData: (previous) => previous,
-    /* ⚠️ «Onlayn» 5 daqiqalik chegara — ro'yxat ham yangilanib turadi. */
-    refetchInterval: 60_000,
   });
 
   const districts = useDistricts();

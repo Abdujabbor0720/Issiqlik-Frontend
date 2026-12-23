@@ -116,10 +116,9 @@ export function AlertsPage() {
     queryKey: qk.alerts(params),
     queryFn: () => getPaged<Alert>(API.alerts.list, { params }),
     placeholderData: (previous) => previous,
-    /* ⚠️ Har daqiqada qayta so'raladi: WebSocket hodisasi ham bor,
-       lekin u uzilib qolishi mumkin va bu ekranda eskirgan ma'lumot
+    /* ⚠️ Fon yangilanishi (`useLiveRefresh`, 5 s) ham bor: WebSocket
+       hodisasi uzilib qolishi mumkin va bu ekranda eskirgan ma'lumot
        eng qimmatga tushadi. */
-    refetchInterval: 60_000,
   });
 
   const ackMutation = useMutation({

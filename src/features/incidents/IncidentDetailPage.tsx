@@ -171,7 +171,6 @@ export function IncidentDetailPage() {
   const query = useQuery({
     queryKey: qk.incident(id),
     queryFn: () => get<IncidentDetail>(API.incidents.one(id)),
-    refetchInterval: 60_000,
   });
 
   const mutation = useMutation({

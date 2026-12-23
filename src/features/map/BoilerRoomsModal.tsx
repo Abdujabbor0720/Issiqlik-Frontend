@@ -13,7 +13,11 @@ import {
   StatusBadge,
 } from '@/shared/ui';
 import { formatTemperature } from '@/shared/utils/format';
-import { RoomList, summarizeRooms } from '@/features/rooms/RoomsPanel';
+import {
+  RoomList,
+  ROOMS_REFRESH_MS,
+  summarizeRooms,
+} from '@/features/rooms/RoomsPanel';
 import { boilerName } from '@/shared/utils/boiler';
 
 /** `BOILER_STATUS.text` faqat yorug' qadam — to'q fonda och qadam kerak. */
@@ -49,7 +53,7 @@ export function BoilerRoomsModal({
     queryKey: qk.rooms(point?.id ?? ''),
     queryFn: () => get<BoilerRooms>(API.rooms.byBoiler(point?.id ?? '')),
     enabled: Boolean(point),
-    refetchInterval: 60_000,
+    meta: { liveRefresh: ROOMS_REFRESH_MS },
   });
 
   const rooms = roomsQuery.data?.rooms ?? [];
@@ -59,6 +63,7 @@ export function BoilerRoomsModal({
     <Modal
       open={Boolean(point)}
       onClose={onClose}
+      liveRefresh
       size="sm"
       title={boilerName(point?.organizationName, point?.lotNumber)}
       description={

@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { errorMessage, get } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
+import { LIVE_REFRESH_HISTORY_MS } from '@/shared/hooks/useLiveRefresh';
 import type {
   AttentionRow,
   BoilerPoint,
@@ -141,6 +142,8 @@ export function DashboardPage() {
       get<TrendPoint[]>(API.dashboard.trend, {
         params: { range, ...params },
       }),
+    /* Tarix grafigi — daqiqada bir (`LIVE_REFRESH_HISTORY_MS`). */
+    meta: { liveRefresh: LIVE_REFRESH_HISTORY_MS },
   });
 
   /*
@@ -155,6 +158,7 @@ export function DashboardPage() {
       get<TrendPoint[]>(API.dashboard.trend, {
         params: { range: '24h', ...params },
       }),
+    meta: { liveRefresh: LIVE_REFRESH_HISTORY_MS },
   });
 
   const attentionQuery = useQuery({

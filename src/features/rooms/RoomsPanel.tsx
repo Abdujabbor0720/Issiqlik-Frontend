@@ -57,6 +57,13 @@ import { useAuthStore } from '@/store/auth.store';
 import { useUiStore } from '@/store/ui.store';
 
 /**
+ * Xonalar holati — daqiqada bir: xona moduli ham shunday yuboradi. Tezroq
+ * so'rash yangi ma'lumot bermaydi, faqat serverni yuklaydi. Xaritadagi
+ * xonalar oynasi ham AYNI kalitni o'qiydi — oraliq ikkalasida bir xil.
+ */
+export const ROOMS_REFRESH_MS = 60_000;
+
+/**
  * XONALAR STATISTIKASI — FAQAT NAZORATDAGI VA DOLZARB O'LCHOVLILAR.
  *
  * ⚠️ Serverdagi qoida bilan AYNI (`RoomsService.summary`): datchigi
@@ -235,10 +242,10 @@ export function RoomsPanel({ boilerId }: { boilerId: string }) {
     queryKey: qk.rooms(boilerId),
     queryFn: () => get<BoilerRooms>(API.rooms.byBoiler(boilerId)),
     /*
-     * ⚠️ Daqiqada bir yangilanadi: qurilma ham shunday yuboradi. Tezroq
-     * so'rash yangi ma'lumot bermaydi, faqat serverni yuklaydi.
+     * ⚠️ `refetchInterval` emas — fon jadvalchisi (`useLiveRefresh`) forma
+     * ochiqligida to'xtaydi, TanStack taymeri esa to'xtamasdi.
      */
-    refetchInterval: 60_000,
+    meta: { liveRefresh: ROOMS_REFRESH_MS },
   });
 
   const invalidate = (): void => {
@@ -611,7 +618,7 @@ function RoomsChart({
       get<RoomHistorySeries[]>(API.rooms.history(boilerId), {
         params: { hours },
       }),
-    refetchInterval: 5 * 60_000,
+    meta: { liveRefresh: 5 * 60_000 },
   });
 
   /*

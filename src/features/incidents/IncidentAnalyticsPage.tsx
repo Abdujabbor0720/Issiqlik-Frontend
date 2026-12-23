@@ -67,7 +67,6 @@ export function IncidentAnalyticsPage() {
   const summary = useQuery({
     queryKey: qk.incidentSummary(null),
     queryFn: () => get<IncidentSummary>(API.incidents.summary),
-    refetchInterval: 60_000,
   });
 
   if (summary.isLoading) {
