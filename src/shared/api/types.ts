@@ -574,9 +574,33 @@ export interface GaugeItem {
   hasDevice: boolean;
 }
 
+/**
+ * Qozonxonasi YO'Q muassasa (masalan, platasi ro'yxatdan o'tgan IDUM):
+ * shkala yo'q — harorat qozonxonaga yoziladi.
+ */
+export interface UnassignedInstitution {
+  organizationId: string;
+  organizationName: string;
+  objectTypeId: string | null;
+  objectTypeName: string | null;
+  objectTypeCode: string | null;
+  districtId: string;
+  districtName: string;
+  districtShortName: string;
+  /** Shu muassasaga yozilgan, qozonxonaga ulanmagan kotyol moduli bor. */
+  hasDevice: boolean;
+  deviceLastSeenAt: string | null;
+}
+
 export interface GaugeBoard {
   normTemperature: number;
   items: GaugeItem[];
+  /**
+   * Qozonxona biriktirilmagan muassasalar — kartalardan ALOHIDA.
+   * ⚠️ Ixtiyoriy: eski server javobida yo'q (frontend oldin chiqsa ham
+   * sahifa yiqilmasin).
+   */
+  unassigned?: UnassignedInstitution[];
   updatedAt: string;
 }
 

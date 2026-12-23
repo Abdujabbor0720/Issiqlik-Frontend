@@ -9,7 +9,7 @@ import {
   Stethoscope,
   type LucideIcon,
 } from 'lucide-react';
-import type { GaugeItem } from '@/shared/api/types';
+import type { GaugeItem, UnassignedInstitution } from '@/shared/api/types';
 
 /**
  * OBYEKT TURI → ikonka. Kalit — katalogdagi MASHINA KODI (`school`), nom
@@ -35,7 +35,8 @@ export function typeIcon(code: string | null | undefined): LucideIcon {
 export const UNTYPED_KEY = 'none';
 export const ALL_KEY = 'all';
 
-export function typeKeyOf(item: GaugeItem): string {
+/** Qozonxona kartasi ham, qozonxonasiz muassasa ham — bir xil tur kaliti. */
+export function typeKeyOf(item: { objectTypeId: string | null }): string {
   return item.objectTypeId ?? UNTYPED_KEY;
 }
 
@@ -65,6 +66,17 @@ export function compareItems(a: GaugeItem, b: GaugeItem): number {
   return (
     collator.compare(a.organizationName ?? '', b.organizationName ?? '') ||
     collator.compare(a.lotNumber ?? '', b.lotNumber ?? '')
+  );
+}
+
+/** Qozonxonasiz muassasalar — xuddi shu tabiiy tartibda, keyin tuman. */
+export function compareUnassigned(
+  a: UnassignedInstitution,
+  b: UnassignedInstitution,
+): number {
+  return (
+    collator.compare(a.organizationName, b.organizationName) ||
+    collator.compare(a.districtName, b.districtName)
   );
 }
 

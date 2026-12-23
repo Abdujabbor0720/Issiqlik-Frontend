@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { Gauge, LayoutGrid, Search, SearchX } from 'lucide-react';
+import { Gauge, LayoutGrid, Search, SearchX, Unlink } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { errorMessage, get } from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
-import type { GaugeBoard, GaugeItem } from '@/shared/api/types';
+import type {
+  GaugeBoard,
+  GaugeItem,
+  UnassignedInstitution,
+} from '@/shared/api/types';
 import { usePrefersReducedMotion } from '@/shared/hooks/useMediaQuery';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import {
@@ -26,10 +30,12 @@ import {
 } from './components/GaugeInspector';
 import { InstitutionCard } from './components/InstitutionCard';
 import type { GaugeKind } from './components/TempGauge';
+import { UnassignedCard } from './components/UnassignedCard';
 import {
   ALL_KEY,
   UNTYPED_KEY,
   compareItems,
+  compareUnassigned,
   gaugeStats,
   isLive,
   pluralTypeName,
@@ -41,8 +47,11 @@ interface TypeTab {
   key: string;
   name: string;
   code: string | null;
+  /** Qozonxonalar (shkala kartalari). */
   total: number;
   online: number;
+  /** Qozonxona biriktirilmagan muassasalar — alohida sanaladi. */
+  unassigned: number;
 }
 
 /**
@@ -57,6 +66,11 @@ interface TypeTab {
  * ⚠️ «Hammasi» ko'rinishida kartalar TUR BO'YICHA guruhlanadi: 200 ta
  * aralash kartada «maktablar qayerda» degan savolga ko'z bilan javob
  * topib bo'lmasdi.
+ *
+ * ⚠️ QOZONXONASI YO'Q muassasa (masalan, platasi ro'yxatdan o'tgan IDUM)
+ * ham o'z turida chiqadi — shkala kartalaridan KEYIN, «Qozonxona
+ * biriktirilmagan» sarlavhasi ostida, alohida (chiziq-chiziq) kartada.
+ * U o'rtachalar va onlayn sanog'iga KIRMAYDI: unda o'lchov yo'q.
  */
 export function InstitutionsPage() {
   const districtId = useFiltersStore((state) => state.districtId);
@@ -75,10 +89,11 @@ export function InstitutionsPage() {
   });
   const board = query.data;
   const items = useMemo(() => board?.items ?? [], [board]);
+  const unassigned = useMemo(() => board?.unassigned ?? [], [board]);
 
   const tabs = useMemo<TypeTab[]>(() => {
     const map = new Map<string, TypeTab>();
-    for (const item of items) {
+    const tabOf = (item: GaugeItem | UnassignedInstitution): TypeTab => {
       const key = typeKeyOf(item);
       const tab = map.get(key) ?? {
         key,
@@ -86,18 +101,24 @@ export function InstitutionsPage() {
         code: item.objectTypeCode,
         total: 0,
         online: 0,
+        unassigned: 0,
       };
+      map.set(key, tab);
+      return tab;
+    };
+    for (const item of items) {
+      const tab = tabOf(item);
       tab.total += 1;
       if (isLive(item)) tab.online += 1;
-      map.set(key, tab);
     }
+    for (const item of unassigned) tabOf(item).unassigned += 1;
     // Ko'pi birinchi; «turi belgilanmagan» — doim oxirida.
     return [...map.values()].sort(
       (a, b) =>
         Number(a.key === UNTYPED_KEY) - Number(b.key === UNTYPED_KEY) ||
-        b.total - a.total,
+        b.total + b.unassigned - (a.total + a.unassigned),
     );
-  }, [items]);
+  }, [items, unassigned]);
 
   // Tuman almashib, tanlangan tur u yerda bo'lmasa — «Hammasi».
   const activeKey = tabs.some((tab) => tab.key === typeKey) ? typeKey : ALL_KEY;
@@ -126,17 +147,42 @@ export function InstitutionsPage() {
     return [...filtered].sort(compareItems);
   }, [scoped, debouncedSearch]);
 
+  const scopedUnassigned = useMemo(
+    () =>
+      activeKey === ALL_KEY
+        ? unassigned
+        : unassigned.filter((item) => typeKeyOf(item) === activeKey),
+    [unassigned, activeKey],
+  );
+  const visibleUnassigned = useMemo(() => {
+    const filtered = debouncedSearch
+      ? scopedUnassigned.filter((item) =>
+          [item.organizationName, item.districtName, item.objectTypeName].some(
+            (text) => text?.toLowerCase().includes(debouncedSearch),
+          ),
+        )
+      : scopedUnassigned;
+    return [...filtered].sort(compareUnassigned);
+  }, [scopedUnassigned, debouncedSearch]);
+
   const sections = useMemo(() => {
     if (activeKey !== ALL_KEY) {
-      return [{ tab: activeTab, items: visible }];
+      return [
+        { tab: activeTab, items: visible, unassigned: visibleUnassigned },
+      ];
     }
     return tabs
       .map((tab) => ({
         tab,
         items: visible.filter((item) => typeKeyOf(item) === tab.key),
+        unassigned: visibleUnassigned.filter(
+          (item) => typeKeyOf(item) === tab.key,
+        ),
       }))
-      .filter((section) => section.items.length > 0);
-  }, [activeKey, activeTab, tabs, visible]);
+      .filter(
+        (section) => section.items.length + section.unassigned.length > 0,
+      );
+  }, [activeKey, activeTab, tabs, visible, visibleUnassigned]);
 
   const handleInspect = useCallback(
     (item: GaugeItem, kind: GaugeKind, trigger: HTMLElement) =>
@@ -184,7 +230,11 @@ export function InstitutionsPage() {
         title={title}
         subtitle={
           board
-            ? `${formatNumber(stats.total)} ta qozonxona · ${
+            ? `${formatNumber(stats.total)} ta qozonxona${
+                scopedUnassigned.length > 0
+                  ? ` · ${formatNumber(scopedUnassigned.length)} ta muassasa qozonxonasiz`
+                  : ''
+              } · ${
                 districtId ? 'tanlangan tuman' : 'butun viloyat'
               } · yangilandi ${formatTimeUz(board.updatedAt)}`
             : 'Yuklanmoqda…'
@@ -231,7 +281,7 @@ export function InstitutionsPage() {
                 value: ALL_KEY,
                 label: 'Hammasi',
                 icon: <LayoutGrid strokeWidth={1.9} aria-hidden />,
-                count: formatNumber(items.length),
+                count: formatNumber(items.length + unassigned.length),
               },
               ...tabs.map((tab) => {
                 const Icon = typeIcon(tab.code);
@@ -239,7 +289,7 @@ export function InstitutionsPage() {
                   value: tab.key,
                   label: tab.name,
                   icon: <Icon strokeWidth={1.9} aria-hidden />,
-                  count: formatNumber(tab.total),
+                  count: formatNumber(tab.total + tab.unassigned),
                 };
               }),
             ]}
@@ -271,7 +321,7 @@ export function InstitutionsPage() {
             <Skeleton key={index} className="h-[296px] rounded-card" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && unassigned.length === 0 ? (
         <Card>
           <EmptyState
             icon={Gauge}
@@ -279,7 +329,7 @@ export function InstitutionsPage() {
             description="Tanlangan hududda hali qozonxona ro‘yxatga olinmagan."
           />
         </Card>
-      ) : visible.length === 0 ? (
+      ) : visible.length === 0 && visibleUnassigned.length === 0 ? (
         <Card>
           <EmptyState
             icon={SearchX}
@@ -289,35 +339,49 @@ export function InstitutionsPage() {
         </Card>
       ) : (
         <div className="flex flex-col gap-5">
-          {sections.map(({ tab, items: sectionItems }) => (
-            <section
-              key={tab?.key ?? 'all'}
-              aria-label={tab ? pluralTypeName(tab.name) : 'Muassasalar'}
-            >
-              {activeKey === ALL_KEY && tab ? (
-                <SectionHeader tab={tab} shown={sectionItems.length} />
-              ) : null}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                {sectionItems.map((item, index) => (
-                  <InstitutionCard
-                    key={item.boilerId}
-                    /* ⚠️ Ketma-ket chiqish 12 ta bilan cheklanadi: 200 ta
-                       kartada oxirgisi 12 soniya kutib turardi. */
-                    revealIndex={Math.min(index, 12)}
-                    item={item}
-                    norm={board?.normTemperature ?? 60}
-                    reducedMotion={reducedMotion}
-                    selectedKind={
-                      inspect?.item.boilerId === item.boilerId
-                        ? inspect.kind
-                        : null
-                    }
-                    onInspect={handleInspect}
+          {sections.map(
+            ({ tab, items: sectionItems, unassigned: sectionUnassigned }) => (
+              <section
+                key={tab?.key ?? 'all'}
+                aria-label={tab ? pluralTypeName(tab.name) : 'Muassasalar'}
+              >
+                {activeKey === ALL_KEY && tab ? (
+                  <SectionHeader
+                    tab={tab}
+                    shown={sectionItems.length}
+                    shownUnassigned={sectionUnassigned.length}
                   />
-                ))}
-              </div>
-            </section>
-          ))}
+                ) : null}
+                {sectionItems.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                    {sectionItems.map((item, index) => (
+                      <InstitutionCard
+                        key={item.boilerId}
+                        /* ⚠️ Ketma-ket chiqish 12 ta bilan cheklanadi: 200 ta
+                           kartada oxirgisi 12 soniya kutib turardi. */
+                        revealIndex={Math.min(index, 12)}
+                        item={item}
+                        norm={board?.normTemperature ?? 60}
+                        reducedMotion={reducedMotion}
+                        selectedKind={
+                          inspect?.item.boilerId === item.boilerId
+                            ? inspect.kind
+                            : null
+                        }
+                        onInspect={handleInspect}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                {sectionUnassigned.length > 0 ? (
+                  <UnassignedGroup
+                    items={sectionUnassigned}
+                    spaced={sectionItems.length > 0}
+                  />
+                ) : null}
+              </section>
+            ),
+          )}
         </div>
       )}
 
@@ -387,7 +451,50 @@ function StatTile({
   );
 }
 
-function SectionHeader({ tab, shown }: { tab: TypeTab; shown: number }) {
+/**
+ * QOZONXONA BIRIKTIRILMAGAN muassasalar — bo'lim ichida, shkala
+ * kartalaridan KEYIN va o'z sarlavhasi bilan: «bu yerda harorat yo'q»
+ * kartaning o'zidan ham, guruh nomidan ham ko'rinsin.
+ */
+function UnassignedGroup({
+  items,
+  spaced,
+}: {
+  items: UnassignedInstitution[];
+  /** Tepada shkala kartalari bor — oraliq qoldiriladi. */
+  spaced: boolean;
+}) {
+  return (
+    <div className={cn(spaced && 'mt-3')}>
+      <p className="mb-2 flex items-center gap-1.5 px-1 text-micro font-semibold text-warn-700 dark:text-warn-300">
+        <Unlink className="size-3.5" strokeWidth={2} aria-hidden />
+        Qozonxona biriktirilmagan
+        <span className="font-mono text-[10.5px] text-muted tabular-nums">
+          · {formatNumber(items.length)} ta
+        </span>
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {items.map((item, index) => (
+          <UnassignedCard
+            key={item.organizationId}
+            revealIndex={Math.min(index, 12)}
+            item={item}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SectionHeader({
+  tab,
+  shown,
+  shownUnassigned,
+}: {
+  tab: TypeTab;
+  shown: number;
+  shownUnassigned: number;
+}) {
   const Icon = typeIcon(tab.code);
   return (
     <div className="mb-2.5 flex items-center gap-2.5 px-1">
@@ -398,22 +505,39 @@ function SectionHeader({ tab, shown }: { tab: TypeTab; shown: number }) {
         {pluralTypeName(tab.name)}
       </h2>
       <span className="flex items-center gap-2 font-mono text-[10.5px] font-semibold text-muted tabular-nums">
-        <span>
-          {shown === tab.total
-            ? `${formatNumber(tab.total)} ta`
-            : `${formatNumber(shown)} / ${formatNumber(tab.total)}`}
-        </span>
-        <span className="text-faint">·</span>
-        <span className="flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className={cn(
-              'size-1.5 rounded-full',
-              tab.online > 0 ? 'bg-ok-500' : 'bg-idle-400',
-            )}
-          />
-          onlayn {formatNumber(tab.online)}
-        </span>
+        {/* ⚠️ Faqat qozonxonasizlari bor tur (masalan, IDUM'lar) —
+            «0 ta · onlayn 0» yozilmaydi: u «yo'qolgan» ko'rinardi. */}
+        {tab.total > 0 ? (
+          <>
+            <span>
+              {shown === tab.total
+                ? `${formatNumber(tab.total)} ta`
+                : `${formatNumber(shown)} / ${formatNumber(tab.total)}`}
+            </span>
+            <span className="text-faint">·</span>
+            <span className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className={cn(
+                  'size-1.5 rounded-full',
+                  tab.online > 0 ? 'bg-ok-500' : 'bg-idle-400',
+                )}
+              />
+              onlayn {formatNumber(tab.online)}
+            </span>
+          </>
+        ) : null}
+        {tab.unassigned > 0 ? (
+          <>
+            {tab.total > 0 ? <span className="text-faint">·</span> : null}
+            <span className="text-warn-700 dark:text-warn-300">
+              {shownUnassigned === tab.unassigned
+                ? formatNumber(tab.unassigned)
+                : `${formatNumber(shownUnassigned)} / ${formatNumber(tab.unassigned)}`}{' '}
+              ta qozonxonasiz
+            </span>
+          </>
+        ) : null}
       </span>
       <span aria-hidden className="h-px flex-1 bg-[var(--border-subtle)]" />
     </div>
