@@ -32,6 +32,7 @@ import { cn } from '@/shared/utils/cn';
 import { formatTimeUz } from '@/shared/utils/date';
 import { formatNumber } from '@/shared/utils/format';
 import { useAuthStore } from '@/store/auth.store';
+import { useLiveRefreshStore } from '@/store/liveRefresh.store';
 import { useRealtimeStore, type RealtimeLink } from '@/store/realtime.store';
 import { useUiStore } from '@/store/ui.store';
 
@@ -589,6 +590,12 @@ function SystemPulse({
   tipProps: TipProps;
 }) {
   const link = useRealtimeStore((state) => state.link);
+  /*
+   * ⚠️ Forma to'ldirilayotganda fon yangilanishi to'xtaydi — operator
+   * buni ko'rishi kerak, aks holda raqamlar «qotib qoldi» deb o'ylardi.
+   * Uzilish xabari ustun: u jiddiyroq.
+   */
+  const paused = useLiveRefreshStore((state) => state.paused);
   const can = useAuthStore((state) => state.can);
   const { data: summary } = useQuery({
     queryKey: qk.summary(null),
@@ -598,6 +605,9 @@ function SystemPulse({
   });
 
   const meta = LINK_META[link];
+  const hint =
+    meta.hint ??
+    (paused ? 'Tahrirlash tugaguncha yangilanish to‘xtatilgan' : undefined);
   const total = summary?.devicesTotal ?? 0;
   const online = summary?.devicesOnline ?? 0;
   const share = total > 0 ? Math.min(100, (online / total) * 100) : 0;
@@ -607,7 +617,7 @@ function SystemPulse({
       ? `${formatNumber(online)} / ${formatNumber(total)} modul onlayn`
       : null,
     updated ? `Yangilandi ${updated}` : null,
-    meta.hint ?? null,
+    hint ?? null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -666,9 +676,9 @@ function SystemPulse({
         ) : null}
       </div>
 
-      {meta.hint ? (
+      {hint ? (
         <p className="mt-1 text-[11px] leading-snug text-white/45">
-          {meta.hint}
+          {hint}
         </p>
       ) : null}
 

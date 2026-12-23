@@ -20,11 +20,15 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       /*
-       * ⚠️ 30 soniya «yangi» hisoblanadi. Telemetriya doimiy oqadi,
-       * lekin agregatlar (tumanlar bo'yicha sanoq) har soniyada
-       * o'zgarmaydi. Bundan tashqari haqiqiy yangilanish WebSocket
-       * orqali keladi (`useRealtime`) — bu yerdagi qiymat shunchaki
-       * zaxira qavat.
+       * ⚠️ 30 soniya «yangi» hisoblanadi — bu sahifaga QAYTIB kelganda
+       * darhol qayta so'ralmasligi uchun. Ekrandagi ma'lumotni
+       * yangilab turish boshqa joyda: WebSocket hodisalari
+       * (`useRealtime`) va har 5 soniyalik fon yangilanishi
+       * (`useLiveRefresh`).
+       *
+       * ⚠️⚠️ So'rovga 60 soniyadan uzun `staleTime` berilsa, u
+       * MA'LUMOTNOMA hisoblanadi va fonda yangilanmaydi (tumanlar,
+       * kataloglar). Jonli ma'lumotga uzun `staleTime` bermang.
        */
       staleTime: 30_000,
       gcTime: 5 * 60 * 1000,

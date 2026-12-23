@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useLiveRefresh } from '@/shared/hooks/useLiveRefresh';
 import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
 import { useRealtime } from '@/shared/hooks/useRealtime';
 import { cn } from '@/shared/utils/cn';
@@ -15,6 +16,10 @@ import { TopBar } from './components/TopBar';
  * bo'limlar orasida yurganda ulanishlar to'planib, server bitta
  * foydalanuvchi uchun o'nlab soket ushlab turardi.
  *
+ * ⚠️ `useLiveRefresh()` (har 5 soniyada fon yangilanishi) ham shu sababli
+ * shu yerda: taymer BITTA bo'lishi kerak, aks holda har sahifa o'z
+ * taymerini ochib, bir xil so'rovlar ikki-uch baravar yuborilardi.
+ *
  * ⚠️⚠️ Kontent KENGLIGI CHEKLANMAGAN. Bu tizimda asosiy ekran — XARITA
  * va 11 ustunli JADVAL; cheklov bo'lsa keng monitorda ikki chetda bo'sh
  * joy qolib, xarita kichrayib turardi.
@@ -27,6 +32,7 @@ import { TopBar } from './components/TopBar';
  */
 export function AppLayout() {
   useRealtime();
+  useLiveRefresh();
   const collapsed = useUiStore((state) => state.railCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
   /* ⚠️ Barqaror funksiya: Sidebar uni effekt bog'liqligida ishlatadi va

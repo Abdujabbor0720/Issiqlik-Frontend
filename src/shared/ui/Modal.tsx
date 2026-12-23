@@ -6,6 +6,7 @@ import {
 } from '@headlessui/react';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useLiveRefreshHold } from '@/shared/hooks/useLiveRefresh';
 import { cn } from '@/shared/utils/cn';
 
 interface ModalProps {
@@ -16,6 +17,11 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  /**
+   * `true` — oyna ochiq turganda ham fon yangilanishi davom etadi.
+   * Faqat KO'RISH oynalari uchun (grafik, jarayon, xonalar holati).
+   */
+  liveRefresh?: boolean;
 }
 
 const SIZES = {
@@ -41,6 +47,12 @@ const SIZES = {
  * ⚠️ Tanasi ALOHIDA aylantiriladi (`overflow-y-auto`), sarlavha va
  * tugmalar esa joyida qoladi: uzun formada «Saqlash» tugmasi
  * ekrandan chiqib ketmasligi kerak.
+ *
+ * ⚠️⚠️ Oyna ochiq turganda fon yangilanishi TO'XTAYDI (`useLiveRefresh`):
+ * oynalarning ko'pi — forma, va u ko'pincha ro'yxatdagi qatordan
+ * to'ldiriladi. Ma'lumot 5 soniyada yangilansa forma qayta to'ldirilib,
+ * yozilgani o'chib ketishi yoki tasdiqlanayotgan qator ko'zdan
+ * «sirg'alib» ketishi mumkin edi. Ko'rish oynasi — `liveRefresh`.
  */
 export function Modal({
   open,
@@ -50,7 +62,10 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  liveRefresh = false,
 }: ModalProps) {
+  useLiveRefreshHold(open && !liveRefresh);
+
   return (
     <Dialog open={open} onClose={onClose} className="relative z-50">
       {/* Fon — to'q va BLURLANGAN: oddiy qora qoplama ostida rangli

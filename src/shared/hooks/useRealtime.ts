@@ -4,6 +4,7 @@ import { io, type Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import { get, tokenStore } from '@/shared/api/client';
 import { API } from '@/shared/api/endpoints';
+import { invalidateLive } from '@/shared/hooks/useLiveRefresh';
 import type {
   AlertEvent,
   BoilerStatusEvent,
@@ -14,6 +15,17 @@ import { useAuthStore } from '@/store/auth.store';
 import { useRealtimeStore } from '@/store/realtime.store';
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL ?? 'http://localhost:3000';
+
+/** Kotyol holati o'zgarganda yangilanadigan kesh prefikslari. */
+const LIVE_KEYS = [
+  'summary',
+  'gauges',
+  'districtRows',
+  'map',
+  'points',
+  'attention',
+  'boilers',
+] as const;
 
 /** Bir vaqtda ekranda ko'rinadigan kritik xabarlar soni. */
 const MAX_TOASTS = 3;
@@ -33,6 +45,10 @@ const BURST_WINDOW_MS = 2500;
  * kotyol holati o'zgarishi mumkin (masalan tarmoq tiklanganda) va
  * har biri uchun alohida qayta so'rov yuborilsa, brauzer o'nlab
  * bir xil so'rovni ketma-ket yuborardi.
+ *
+ * ⚠️ Bekor qilish `invalidateLive` orqali: forma to'ldirilayotganda
+ * so'rov darhol ketmaydi, tahrir tugagach olib kelinadi. Kritik xabar
+ * (toast) esa har doim DARHOL chiqadi — u ma'lumotni almashtirmaydi.
  */
 export function useRealtime(): void {
   const user = useAuthStore((state) => state.user);
@@ -123,13 +139,9 @@ export function useRealtime(): void {
         if (flushTimer.current) return;
         flushTimer.current = setTimeout(() => {
           flushTimer.current = null;
-          void queryClient.invalidateQueries({ queryKey: ['summary'] });
-          void queryClient.invalidateQueries({ queryKey: ['gauges'] });
-          void queryClient.invalidateQueries({ queryKey: ['districtRows'] });
-          void queryClient.invalidateQueries({ queryKey: ['map'] });
-          void queryClient.invalidateQueries({ queryKey: ['points'] });
-          void queryClient.invalidateQueries({ queryKey: ['attention'] });
-          void queryClient.invalidateQueries({ queryKey: ['boilers'] });
+          for (const key of LIVE_KEYS) {
+            void invalidateLive(queryClient, [key]);
+          }
         }, 800);
       };
 
@@ -143,7 +155,7 @@ export function useRealtime(): void {
        * xonalarga keladi (server tanlaydi).
        */
       instance.on('incident:changed', (_event: IncidentRealtimeEvent) => {
-        void queryClient.invalidateQueries({ queryKey: ['incidents'] });
+        void invalidateLive(queryClient, ['incidents']);
       });
 
       /*
@@ -154,10 +166,8 @@ export function useRealtime(): void {
       instance.on(
         'incident:notification',
         (event: NotificationRealtimeEvent) => {
-          void queryClient.invalidateQueries({
-            queryKey: ['incidentNotifications'],
-          });
-          void queryClient.invalidateQueries({ queryKey: ['incidents'] });
+          void invalidateLive(queryClient, ['incidentNotifications']);
+          void invalidateLive(queryClient, ['incidents']);
           const text =
             event.level > 0
               ? `Eskalatsiya (${event.level}-daraja): ${event.title}`
@@ -192,7 +202,7 @@ export function useRealtime(): void {
 
       instance.on('alert:new', (event: AlertEvent) => {
         scheduleRefresh();
-        void queryClient.invalidateQueries({ queryKey: ['alerts'] });
+        void invalidateLive(queryClient, ['alerts']);
 
         /*
          * ⚠️ FAQAT KRITIK ogohlantirish ekranda ko'rsatiladi: har
