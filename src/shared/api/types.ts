@@ -929,7 +929,16 @@ export interface BoilerImportPlan {
   };
   warnings: string[];
   /** Faqat yozishdan keyin. */
-  result?: { organizationsCreated: number; boilersCreated: number };
+  result?: {
+    organizationsCreated: number;
+    boilersCreated: number;
+    /**
+     * Yaratilgan qozonxonalarning tartib raqami («№», `Boiler.seqNo`) —
+     * Excel qatori bo'yicha. Raqamni baza beradi, shuning uchun rejada yo'q.
+     * Ixtiyoriy: eski server uni yubormaydi.
+     */
+    numbers?: Array<{ excelRow: number; seqNos: number[] }>;
+  };
   /** Arxivga (DO Spaces, private) saqlangan asl fayllar — arxiv sozlangan bo'lsa. */
   archived?: Array<{ bucket: string; key: string; size: number }>;
 }

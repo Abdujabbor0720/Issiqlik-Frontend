@@ -413,8 +413,28 @@ function FilePicker({
   );
 }
 
+/**
+ * Berilgan tartib raqamlari bitta qatorda: «№12–№45». Oraliqda importdan
+ * tashqari qozonxona yaratilgan bo'lsa (raqamlar uzluksiz emas), oraliq
+ * «hammasi shu importniki» deb ko'rsatilmaydi.
+ */
+function numbersSummary(numbers: Array<{ seqNos: number[] }>): string | null {
+  const all = numbers.flatMap((n) => n.seqNos);
+  if (all.length === 0) return null;
+  const min = Math.min(...all);
+  const max = Math.max(...all);
+  if (min === max) return `Tartib raqami: №${min}.`;
+  const range = `№${min}–№${max}`;
+  return all.length === max - min + 1
+    ? `Tartib raqamlari: ${range}.`
+    : `Tartib raqamlari ${range} oralig‘ida (oraliqda boshqa qozonxonalar ham bor).`;
+}
+
 function PlanView({ plan, done }: { plan: BoilerImportPlan; done: boolean }) {
   const t = plan.totals;
+  const numbers = done ? plan.result?.numbers : undefined;
+  const numbersByRow = new Map(numbers?.map((n) => [n.excelRow, n.seqNos]));
+  const numbersLine = numbers ? numbersSummary(numbers) : null;
   return (
     <div className="flex flex-col gap-3">
       {done && plan.result ? (
@@ -424,6 +444,7 @@ function PlanView({ plan, done }: { plan: BoilerImportPlan; done: boolean }) {
             Import tugadi: {formatNumber(plan.result.organizationsCreated)} ta
             muassasa va {formatNumber(plan.result.boilersCreated)} ta qozonxona
             qo‘shildi.
+            {numbersLine ? ` ${numbersLine}` : ''}
             {plan.archived && plan.archived.length > 0
               ? ` Asl ${plan.archived.length === 1 ? 'fayl' : 'fayllar'} arxivga saqlandi.`
               : ''}
@@ -478,6 +499,9 @@ function PlanView({ plan, done }: { plan: BoilerImportPlan; done: boolean }) {
         <table className="w-full text-left text-micro">
           <thead className="sticky top-0 z-10 bg-[var(--surface-muted)] text-muted shadow-[inset_0_-1px_0_var(--border-subtle)]">
             <tr>
+              {numbers ? (
+                <th className="th-mono px-3 py-2 text-right">№</th>
+              ) : null}
               <th className="th-mono px-3 py-2">Muassasa</th>
               <th className="th-mono px-3 py-2">Natija</th>
               <th className="th-mono px-3 py-2">Plata</th>
@@ -489,6 +513,11 @@ function PlanView({ plan, done }: { plan: BoilerImportPlan; done: boolean }) {
                 key={row.excelRow}
                 className="transition-colors duration-150 hover:bg-[var(--surface-muted)] dark:hover:bg-white/[0.025]"
               >
+                {numbers ? (
+                  <td className="px-3 py-1.5 text-right font-mono font-semibold text-strong tabular-nums">
+                    {numbersByRow.get(row.excelRow)?.join(', ') ?? '—'}
+                  </td>
+                ) : null}
                 <td className="px-3 py-1.5">
                   <span className="font-medium text-strong">{row.name}</span>
                   {row.organizationId ? (
