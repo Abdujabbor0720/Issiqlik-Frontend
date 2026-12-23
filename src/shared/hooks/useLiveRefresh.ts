@@ -185,10 +185,12 @@ export function useLiveRefresh(): void {
 
     /**
      * ⚠️⚠️ SERVER YUKLANGAN (429) yoki JAVOB BERMAYAPTI — oraliq ortadi.
-     * Panel so'rovlari bir IP dan daqiqasiga 300 ta bilan cheklangan
-     * (`THROTTLE_LIMIT`): bitta ofisdan bir necha operator kirsa chegara
-     * yaqin. Shu holatda ham 5 soniyada urinilsa, cheklov hech qachon
-     * tushmasdi va har ekranda xato kartalari turib qolardi.
+     * Panel so'rovlari har foydalanuvchiga, har endpoint uchun daqiqasiga
+     * 300 ta bilan cheklangan (`THROTTLE_LIMIT`, backend
+     * `UserThrottlerGuard`). Oddiy ishda bu ≈ 12/daqiqa, lekin bir
+     * foydalanuvchi ko'p vkladka ochsa yoki server chegarani tushirsa
+     * 429 keladi. Shu holatda ham 5 soniyada urinilsa, cheklov hech
+     * qachon tushmasdi va har ekranda xato kartalari turib qolardi.
      */
     function nextInterval(due: Query[], startedAt: number): number {
       const failed = due.filter(
@@ -401,9 +403,10 @@ function isUnreachable(error: unknown): boolean {
  * 429 javobidagi `Retry-After` (soniya) — ms da, bo'lmasa 0.
  *
  * ⚠️ Panel API boshqa domenda: brauzer bu sarlavhani faqat server CORS
- * `exposedHeaders` ga qo'shganda ko'rsatadi (hozir faqat
- * `Content-Disposition`). Ko'rinmasa — ikki baravarlik oraliq ishlaydi
- * (10 → 20 → 40 → 60 s), u ham cheklov oynasidan (60 s) oshmaydi.
+ * `exposedHeaders` ida bo'lsa ko'rsatadi (backend `app.setup.ts` da
+ * qo'shilgan). Ko'rinmasa (eski server, proksi kesib tashlasa) — ikki
+ * baravarlik oraliq ishlaydi (10 → 20 → 40 → 60 s), u ham cheklov
+ * oynasidan (60 s) oshmaydi.
  */
 function retryAfterMs(error: unknown): number {
   if (!axios.isAxiosError(error)) return 0;

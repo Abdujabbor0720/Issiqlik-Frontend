@@ -134,8 +134,11 @@ bloki «yangilanish to'xtatilgan» deb ko'rsatadi.
 | son (ms) | o'z oralig'i (xonalar — 60 s, xona tarixi — 5 daqiqa) |
 | `false` | fonda yangilanmaydi |
 
-⚠️ Server panel so'rovlarini **bir IP dan daqiqasiga 300 ta** bilan
-cheklaydi (`THROTTLE_LIMIT`). Bitta dashboard vkladkasi ≈ 140/daqiqa.
+⚠️ Server panel so'rovlarini **har foydalanuvchiga, har endpoint uchun
+alohida** daqiqasiga 300 ta bilan cheklaydi (`THROTTLE_LIMIT`,
+backend `UserThrottlerGuard`; kirmagan so'rov — IP bo'yicha). 5 soniyalik
+yangilanish bitta vkladkada bir endpointga ≈ 12/daqiqa beradi, ya'ni
+bir ofisdan (bitta IP) bir necha operator kirsa ham chegaraga yetmaydi.
 429 kelsa oraliq `Retry-After` bo'yicha ortadi, server javob bermasa —
 ikki baravardan 60 soniyagacha.
 
