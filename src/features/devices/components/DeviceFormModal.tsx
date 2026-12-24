@@ -17,6 +17,7 @@ import {
 } from '@/shared/hooks/useCatalogOptions';
 import { Button, Field, Input, Modal, Select, Textarea } from '@/shared/ui';
 import { lotLabel } from '@/shared/utils/boiler';
+import { deviceNumber } from '@/shared/utils/device';
 import { orDash } from '@/shared/utils/format';
 import type { IssuedKey } from './ApiKeyModal';
 
@@ -221,7 +222,7 @@ export function DeviceFormModal({
       title={isEdit ? 'Modulni tahrirlash' : 'Yangi ESP32 moduli'}
       description={
         isEdit
-          ? device?.deviceId
+          ? `№${deviceNumber(device?.seqNo)} · ${device?.deviceId ?? ''}`
           : 'Proshivkadagi DEVICE_ID va (mavjud bo‘lsa) API kalitni kiriting'
       }
       footer={

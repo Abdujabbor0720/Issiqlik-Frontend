@@ -26,6 +26,7 @@ import {
   formatDateTimeUz,
   formatTimeUz,
 } from '@/shared/utils/date';
+import { deviceNumber } from '@/shared/utils/device';
 import { formatPercent, formatTemperature } from '@/shared/utils/format';
 
 type ChartRange = '24h' | '7d' | '30d';
@@ -192,7 +193,7 @@ export function DeviceChartModal({
       title={device ? `${device.deviceId} — grafik` : 'Grafik'}
       description={
         device
-          ? `${DEVICE_TYPE_META[deviceType].label}${
+          ? `№${deviceNumber(device.seqNo)} · ${DEVICE_TYPE_META[deviceType].label}${
               device.location.institution
                 ? ` · ${device.location.institution.name}`
                 : ''

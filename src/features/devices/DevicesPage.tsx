@@ -54,6 +54,7 @@ import {
 import { boilerName } from '@/shared/utils/boiler';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeUz, formatRelativeUz } from '@/shared/utils/date';
+import { deviceNumber } from '@/shared/utils/device';
 import {
   formatNumber,
   formatPercent,
@@ -221,7 +222,7 @@ export function DevicesPage() {
                   setSearch(event.target.value);
                   resetPage();
                 }}
-                placeholder="Identifikator, nom, lot, muassasa yoki MFY…"
+                placeholder="Nomer, identifikator, nom, lot, muassasa yoki MFY…"
                 leading={<Search className="size-4" />}
               />
             </div>
@@ -361,6 +362,7 @@ export function DevicesPage() {
             <Table>
               <thead>
                 <tr>
+                  <Th>Nomer</Th>
                   <Th>Qurilma</Th>
                   <Th>Turi</Th>
                   <Th>Tuman</Th>
@@ -508,6 +510,12 @@ function DeviceTableRow({
 
   return (
     <Tr className={cn(!device.isActive && 'opacity-60')}>
+      {/* ⚠️ Nomer serverdan (`seqNo`), HAR TUMANDA ALOHIDA — sahifadagi
+          qator tartibi EMAS: filtr va sahifalash uni o'zgartirmaydi. */}
+      <Td className="font-mono font-semibold whitespace-nowrap text-strong tabular-nums">
+        {deviceNumber(device.seqNo)}
+      </Td>
+
       <Td>
         <div className="flex items-center gap-3">
           {/* ⚠️ Jonli nuqta faqat ONLAYN qurilmada to'lqin tarqatadi: oflayn

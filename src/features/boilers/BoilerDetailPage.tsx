@@ -47,6 +47,7 @@ import {
   formatDateTimeUz,
   formatRelativeUz,
 } from '@/shared/utils/date';
+import { deviceNumber } from '@/shared/utils/device';
 import { formatNumber, formatTemperature, orDash } from '@/shared/utils/format';
 import { RoomsPanel } from '@/features/rooms/RoomsPanel';
 import { AccountabilityPanel } from './components/AccountabilityPanel';
@@ -591,7 +592,9 @@ export function BoilerDetailPage() {
             <Row
               label="ESP32 moduli"
               value={
-                device ? `${device.deviceId} (${device.name ?? '—'})` : null
+                device
+                  ? `№${deviceNumber(device.seqNo)} · ${device.deviceId} (${device.name ?? '—'})`
+                  : null
               }
               hint={
                 (device

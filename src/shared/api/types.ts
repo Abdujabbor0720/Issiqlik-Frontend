@@ -347,6 +347,8 @@ export type TokenKind = 'personal' | 'shared';
 /** Kotyol kartasidagi qisqa qurilma yozuvi (`Boiler.devices[]`). */
 export interface DeviceBrief {
   id: string;
+  /** Tuman ichidagi nomer — `deviceNumber()` bilan ko'rsatiladi. */
+  seqNo: number | null;
   deviceId: string;
   name: string | null;
   isActive: boolean;
@@ -374,6 +376,12 @@ export interface DeviceDistrictRef {
  */
 export interface DeviceRow {
   id: string;
+  /**
+   * Modul nomeri — HAR TUMANDA ALOHIDA, qo'shilgan navbati (1, 2, 3…),
+   * ekranda `00001`. Bazada avtomat beriladi, tahrirlanmaydi. `null` —
+   * modulning tumani hali noma'lum.
+   */
+  seqNo: number | null;
   deviceId: string;
   name: string | null;
   deviceType: DeviceType;

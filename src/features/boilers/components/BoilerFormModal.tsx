@@ -18,6 +18,7 @@ import {
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { cn } from '@/shared/utils/cn';
 import { formatRelativeUz } from '@/shared/utils/date';
+import { deviceNumber } from '@/shared/utils/device';
 import { useAuthStore } from '@/store/auth.store';
 import { boilerName } from '@/shared/utils/boiler';
 
@@ -884,7 +885,7 @@ export function BoilerFormModal({
                       </option>
                       {(unassignedDevices.data?.items ?? []).map((device) => (
                         <option key={device.id} value={device.id}>
-                          {device.deviceId}
+                          №{deviceNumber(device.seqNo)} · {device.deviceId}
                           {(device.reported.institution ??
                           device.reported.institutionHint)
                             ? ` — «${device.reported.institution ?? device.reported.institutionHint}»`

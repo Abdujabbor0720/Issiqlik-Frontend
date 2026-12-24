@@ -76,6 +76,7 @@ import {
 } from '@/shared/ui';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTimeUz, formatRelativeUz } from '@/shared/utils/date';
+import { deviceNumber } from '@/shared/utils/device';
 import { formatNumber } from '@/shared/utils/format';
 import { useAuthStore } from '@/store/auth.store';
 
@@ -1428,6 +1429,7 @@ function RolloutModal({
               id: item.id,
               label: item.deviceId,
               sub: [
+                `№${deviceNumber(item.seqNo)}`,
                 item.location.institution?.name,
                 item.location.district?.shortName,
                 item.firmwareVersion ? `v${item.firmwareVersion}` : null,
