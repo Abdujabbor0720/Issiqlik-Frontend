@@ -3,6 +3,7 @@ import {
   Check,
   CheckCircle2,
   Cpu,
+  Download,
   Flame,
   KeyRound,
   LineChart,
@@ -16,7 +17,14 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { del, errorMessage, get, getPaged, post } from '@/shared/api/client';
+import {
+  del,
+  download,
+  errorMessage,
+  get,
+  getPaged,
+  post,
+} from '@/shared/api/client';
 import { API, qk } from '@/shared/api/endpoints';
 import type {
   DeviceRow,
@@ -98,6 +106,7 @@ export function DevicesPage() {
   const [rotating, setRotating] = useState<DeviceRow | null>(null);
   const [charting, setCharting] = useState<DeviceRow | null>(null);
   const [issuedKey, setIssuedKey] = useState<IssuedKey | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const debouncedSearch = useDebounce(search);
 
@@ -179,6 +188,20 @@ export function DevicesPage() {
     onError: (error) => toast.error(errorMessage(error)),
   });
 
+  /* ⚠️ Fayl ekrandagi FILTR bo'yicha, lekin hamma sahifani oladi (server
+     `page`/`limit` ni e'tiborga olmaydi). */
+  const handleExport = async (): Promise<void> => {
+    setExporting(true);
+    try {
+      await download(API.devices.export, 'esp32-modullari.xlsx', { params });
+      toast.success('Excel fayli yuklab olindi');
+    } catch (error) {
+      toast.error(errorMessage(error, 'Eksport bajarilmadi'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const resetPage = (): void => setPage(1);
   const items = query.data?.items ?? [];
   const canUpdate = can('devices.update');
@@ -193,19 +216,33 @@ export function DevicesPage() {
             : 'Yuklanmoqda…'
         }
         actions={
-          can('devices.create') ? (
-            <Button
-              size="sm"
-              variant="primary"
-              icon={<Plus className="size-3.5" />}
-              onClick={() => {
-                setEditing(null);
-                setFormOpen(true);
-              }}
-            >
-              Yangi modul
-            </Button>
-          ) : null
+          <>
+            {can('reports.export') ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Download className="size-3.5" />}
+                onClick={() => void handleExport()}
+                loading={exporting}
+              >
+                Excel
+              </Button>
+            ) : null}
+
+            {can('devices.create') ? (
+              <Button
+                size="sm"
+                variant="primary"
+                icon={<Plus className="size-3.5" />}
+                onClick={() => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }}
+              >
+                Yangi modul
+              </Button>
+            ) : null}
+          </>
         }
       />
 

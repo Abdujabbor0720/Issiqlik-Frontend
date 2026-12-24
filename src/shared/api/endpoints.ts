@@ -41,6 +41,8 @@ export const API = {
   },
   devices: {
     list: '/devices',
+    /** Excel — ro'yxat bilan AYNI filtrlar, sahifasiz. */
+    export: '/devices/export',
     one: (id: string) => `/devices/${id}`,
     rotateKey: (id: string) => `/devices/${id}/rotate-key`,
     /** Plata aytgan joylashuv taklifini tasdiqlash. */
