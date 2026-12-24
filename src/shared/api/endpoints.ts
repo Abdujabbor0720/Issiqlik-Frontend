@@ -87,6 +87,11 @@ export const API = {
    * ⚠️ Xona KOTYOLGA tegishli — ro'yxat kotyol bo'yicha olinadi.
    */
   rooms: {
+    /** «Xona harorati» bo'limi: xonalar va ularning modullari. */
+    list: '/rooms',
+    /** Xona modulini binodagi xonaga biriktirish / ajratish. */
+    bindModule: (deviceId: string) => `/rooms/modules/${deviceId}/bind`,
+    detachModule: (deviceId: string) => `/rooms/modules/${deviceId}/detach`,
     byBoiler: (boilerId: string) => `/rooms/by-boiler/${boilerId}`,
     history: (boilerId: string) => `/rooms/by-boiler/${boilerId}/history`,
     summary: '/rooms/summary',
@@ -257,6 +262,9 @@ export const qk = {
   simulationAndijon: ['simulation', 'andijon'] as const,
   simulationAndijonRemoval: ['simulation', 'andijon', 'removal'] as const,
   rooms: (boilerId: string) => ['rooms', boilerId] as const,
+  /* ⚠️ `rooms` prefiksi ostida: me'yor o'zgarganda («Sozlamalar») yoki xona
+     nomlanganda bitta invalidatsiya ro'yxatni ham yangilaydi. */
+  roomList: (params: unknown) => ['rooms', 'list', params] as const,
   roomHistory: (boilerId: string, hours: number) =>
     ['roomHistory', boilerId, hours] as const,
   roomsSummary: (districtId: string | null) =>
@@ -283,3 +291,16 @@ export const qk = {
   schedules: ['monitoring', 'schedules'] as const,
   holidays: (year: number) => ['monitoring', 'holidays', year] as const,
 } as const;
+
+/**
+ * Xona yoki uning moduli o'zgarganda eskiradigan so'rovlar (biriktirish,
+ * ajratish, o'chirish).
+ */
+export const ROOM_QUERY_KEYS = [
+  'rooms',
+  'roomsSummary',
+  'roomHistory',
+  'devices',
+  'boiler',
+  'points',
+] as const;

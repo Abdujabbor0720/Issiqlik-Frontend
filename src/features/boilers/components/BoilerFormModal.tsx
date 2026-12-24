@@ -885,7 +885,7 @@ export function BoilerFormModal({
                       </option>
                       {(unassignedDevices.data?.items ?? []).map((device) => (
                         <option key={device.id} value={device.id}>
-                          №{deviceNumber(device.seqNo)} · {device.deviceId}
+                          {deviceNumber(device.seqNo)} · {device.deviceId}
                           {(device.reported.institution ??
                           device.reported.institutionHint)
                             ? ` — «${device.reported.institution ?? device.reported.institutionHint}»`

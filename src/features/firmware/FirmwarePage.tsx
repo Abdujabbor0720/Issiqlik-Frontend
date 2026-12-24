@@ -1429,7 +1429,7 @@ function RolloutModal({
               id: item.id,
               label: item.deviceId,
               sub: [
-                `№${deviceNumber(item.seqNo)}`,
+                deviceNumber(item.seqNo),
                 item.location.institution?.name,
                 item.location.district?.shortName,
                 item.firmwareVersion ? `v${item.firmwareVersion}` : null,

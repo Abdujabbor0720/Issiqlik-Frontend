@@ -11,6 +11,7 @@ import {
   Library,
   Map,
   Settings,
+  Thermometer,
   UserCog,
   Users,
 } from 'lucide-react';
@@ -102,6 +103,17 @@ export const NAV_ITEMS: NavItem[] = [
     to: '/devices',
     label: 'ESP32 modullari',
     icon: Cpu,
+    permission: 'devices.view',
+    group: 'main',
+  },
+  /*
+   * ⚠️ «ESP32 modullari» dan KEYIN: u yerda modulning o'zi (token, proshivka),
+   * bu yerda esa u o'rnatilgan XONA — harorat va biriktirish.
+   */
+  {
+    to: '/rooms',
+    label: 'Xona harorati',
+    icon: Thermometer,
     permission: 'devices.view',
     group: 'main',
   },

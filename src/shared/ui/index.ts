@@ -8,6 +8,7 @@
 export { Card, CardHeader, CardBody, CardDivider } from './Card';
 export { StatCard, type StatTone } from './StatCard';
 export { Button } from './Button';
+export { IconButton } from './IconButton';
 export { Field, Input, Select, Textarea, Switch } from './Field';
 export { Badge, StatusBadge, StatusDot } from './Badge';
 export { Progress, SegmentedBar, type Segment } from './Progress';

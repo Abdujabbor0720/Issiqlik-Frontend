@@ -48,6 +48,7 @@ import {
   ConfirmModal,
   EmptyState,
   ErrorState,
+  IconButton,
   Input,
   PageHeader,
   Pagination,
@@ -259,7 +260,7 @@ export function DevicesPage() {
                   setSearch(event.target.value);
                   resetPage();
                 }}
-                placeholder="Nomer, identifikator, nom, lot, muassasa yoki MFY…"
+                placeholder="ID raqam, identifikator, nom, lot, muassasa yoki MFY…"
                 leading={<Search className="size-4" />}
               />
             </div>
@@ -399,7 +400,7 @@ export function DevicesPage() {
             <Table>
               <thead>
                 <tr>
-                  <Th>Nomer</Th>
+                  <Th>ID raqam</Th>
                   <Th>Qurilma</Th>
                   <Th>Turi</Th>
                   <Th>Tuman</Th>
@@ -547,7 +548,7 @@ function DeviceTableRow({
 
   return (
     <Tr className={cn(!device.isActive && 'opacity-60')}>
-      {/* ⚠️ Nomer serverdan (`seqNo`), HAR TUMANDA ALOHIDA — sahifadagi
+      {/* ⚠️ ID raqam serverdan (`seqNo`), HAR TUMANDA ALOHIDA — sahifadagi
           qator tartibi EMAS: filtr va sahifalash uni o'zgartirmaydi. */}
       <Td className="font-mono font-semibold whitespace-nowrap text-strong tabular-nums">
         {deviceNumber(device.seqNo)}
@@ -810,36 +811,6 @@ function RoomReading({ device }: { device: DeviceRow }) {
         </span>
       ) : null}
     </p>
-  );
-}
-
-function IconButton({
-  label,
-  onClick,
-  danger,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        'grid size-7 place-items-center rounded-md text-muted outline-none',
-        'transition-[background-color,color,transform] duration-200 focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-90',
-        danger
-          ? 'hover:bg-danger-50 hover:text-danger-600 dark:hover:bg-danger-500/12 dark:hover:text-danger-300'
-          : 'hover:bg-[var(--surface-sunken)] hover:text-strong dark:hover:bg-white/[0.06]',
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

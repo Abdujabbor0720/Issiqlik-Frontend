@@ -133,6 +133,12 @@ function haloDot(color: string) {
   };
 }
 
+/** Grafik uchun yetarli maydonlar — «Xona harorati» qatori ham ochadi. */
+export type ChartDevice = Pick<
+  DeviceRow,
+  'id' | 'deviceId' | 'seqNo' | 'deviceType'
+> & { location: { institution: { name: string } | null } };
+
 /**
  * QURILMA GRAFIGI.
  *
@@ -145,7 +151,7 @@ export function DeviceChartModal({
   device,
   onClose,
 }: {
-  device: DeviceRow | null;
+  device: ChartDevice | null;
   onClose: () => void;
 }) {
   const [range, setRange] = useState<ChartRange>('24h');
@@ -193,7 +199,7 @@ export function DeviceChartModal({
       title={device ? `${device.deviceId} — grafik` : 'Grafik'}
       description={
         device
-          ? `№${deviceNumber(device.seqNo)} · ${DEVICE_TYPE_META[deviceType].label}${
+          ? `${deviceNumber(device.seqNo)} · ${DEVICE_TYPE_META[deviceType].label}${
               device.location.institution
                 ? ` · ${device.location.institution.name}`
                 : ''

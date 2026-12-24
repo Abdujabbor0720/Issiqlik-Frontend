@@ -222,7 +222,7 @@ export function DeviceFormModal({
       title={isEdit ? 'Modulni tahrirlash' : 'Yangi ESP32 moduli'}
       description={
         isEdit
-          ? `№${deviceNumber(device?.seqNo)} · ${device?.deviceId ?? ''}`
+          ? `${deviceNumber(device?.seqNo)} · ${device?.deviceId ?? ''}`
           : 'Proshivkadagi DEVICE_ID va (mavjud bo‘lsa) API kalitni kiriting'
       }
       footer={
@@ -344,7 +344,9 @@ export function DeviceFormModal({
                   id={id}
                   value={form.organizationId}
                   disabled={!form.districtId}
-                  onChange={(event) => set('organizationId', event.target.value)}
+                  onChange={(event) =>
+                    set('organizationId', event.target.value)
+                  }
                 >
                   <option value="">
                     {organizations.isFetching ? 'Yuklanmoqda…' : 'Tanlanmagan'}
@@ -366,7 +368,9 @@ export function DeviceFormModal({
                 Biriktirishda yordam beradi, lekin hech narsani yo'naltirmaydi.
               */}
               <div>
-                <dt className="font-mono text-[10px] font-semibold tracking-[0.06em] text-faint">Tuman (plata aytgan)</dt>
+                <dt className="font-mono text-[10px] font-semibold tracking-[0.06em] text-faint">
+                  Tuman (plata aytgan)
+                </dt>
                 <dd className="font-medium text-strong">
                   {orDash(device.reported.district)}
                 </dd>
@@ -380,7 +384,9 @@ export function DeviceFormModal({
                 </dd>
               </div>
               <div>
-                <dt className="font-mono text-[10px] font-semibold tracking-[0.06em] text-faint">Muassasa (plata aytgan)</dt>
+                <dt className="font-mono text-[10px] font-semibold tracking-[0.06em] text-faint">
+                  Muassasa (plata aytgan)
+                </dt>
                 <dd className="font-medium text-strong">
                   {orDash(
                     device.reported.institution ??
@@ -389,7 +395,9 @@ export function DeviceFormModal({
                 </dd>
               </div>
               <div>
-                <dt className="font-mono text-[10px] font-semibold tracking-[0.06em] text-faint">MFY (plata aytgan)</dt>
+                <dt className="font-mono text-[10px] font-semibold tracking-[0.06em] text-faint">
+                  MFY (plata aytgan)
+                </dt>
                 <dd className="font-medium text-strong">
                   {orDash(device.reported.mfy)}
                 </dd>

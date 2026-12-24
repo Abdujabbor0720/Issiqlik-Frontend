@@ -199,6 +199,59 @@ export interface Room {
   condition: RoomCondition | null;
 }
 
+/**
+ * «XONA HARORATI» QATORINING HOLATI — server hisoblaydi, har qator aynan
+ * bittasida. `unbound` — binoga biriktirilmagan xona moduli, `stale` —
+ * dolzarb o'lchov yo'q, `off` — nazoratdan chiqarilgan.
+ */
+export type RoomListState = RoomCondition | 'stale' | 'off' | 'unbound';
+
+/**
+ * «XONA HARORATI» RO'YXATI QATORI (`GET /rooms`): xona, uning moduli yoki
+ * ikkalasi. Biriktirilmagan modulda `roomId` va `boiler` — `null`.
+ */
+export interface RoomListRow {
+  key: string;
+  state: RoomListState;
+  roomId: string | null;
+  name: string | null;
+  note: string | null;
+  isAutoCreated: boolean;
+  isMonitored: boolean;
+  temperature: number | null;
+  humidity: number | null;
+  lastReadingAt: string | null;
+  isFresh: boolean;
+  condition: RoomCondition | null;
+  /**
+   * Moduli yo'q xona — yangi modul qo'yish mumkin. `module: null` va bu
+   * `false` bo'lsa, xonani kotyol modulining datchigi o'lchayapti.
+   */
+  canTakeModule: boolean;
+  boiler: { id: string; lotNumber: string | null } | null;
+  district: { id: string; name: string; shortName: string } | null;
+  institution: string | null;
+  /** Biriktirilmagan modulda plata aytgan joy (hali tasdiqlanmagan). */
+  reported: { district: string | null; institution: string | null };
+  module: {
+    id: string;
+    deviceId: string;
+    seqNo: number | null;
+    deviceType: DeviceType;
+    name: string | null;
+    online: boolean;
+  } | null;
+}
+
+export interface RoomListPage {
+  items: RoomListRow[];
+  meta: PaginationMeta & {
+    /** Holat filtridan mustaqil — kartalardagi sonlar. */
+    counts: Record<RoomListState, number>;
+    thresholds: { minC: number; normC: number };
+  };
+}
+
 /** Kotyol xonalari + grafik chiziqlari uchun chegaralar. */
 export interface BoilerRooms {
   thresholds: { minC: number; normC: number };
@@ -378,7 +431,7 @@ export interface DeviceRow {
   id: string;
   /**
    * Modul nomeri — HAR TUMANDA ALOHIDA, qo'shilgan navbati (1, 2, 3…),
-   * ekranda `00001`. Bazada avtomat beriladi, tahrirlanmaydi. `null` —
+   * ekranda `ID001`. Bazada avtomat beriladi, tahrirlanmaydi. `null` —
    * modulning tumani hali noma'lum.
    */
   seqNo: number | null;

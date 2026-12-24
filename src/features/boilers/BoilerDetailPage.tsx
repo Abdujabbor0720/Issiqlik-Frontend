@@ -593,7 +593,7 @@ export function BoilerDetailPage() {
               label="ESP32 moduli"
               value={
                 device
-                  ? `№${deviceNumber(device.seqNo)} · ${device.deviceId} (${device.name ?? '—'})`
+                  ? `${deviceNumber(device.seqNo)} · ${device.deviceId} (${device.name ?? '—'})`
                   : null
               }
               hint={

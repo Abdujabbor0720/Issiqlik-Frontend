@@ -68,8 +68,11 @@ const TOKEN_SOURCE_LABEL: Record<RegisterPendingResult['tokenSource'], string> =
  */
 export function PendingDevicesCard({
   onIssued,
+  onlyType,
 }: {
   onIssued: (value: IssuedKey) => void;
+  /** «Xona harorati» bo'limi — faqat xona modullari. */
+  onlyType?: DeviceType;
 }) {
   const queryClient = useQueryClient();
   const can = useAuthStore((state) => state.can);
@@ -97,6 +100,7 @@ export function PendingDevicesCard({
   const invalidate = (): void => {
     void queryClient.invalidateQueries({ queryKey: qk.pendingDevices });
     void queryClient.invalidateQueries({ queryKey: ['devices'] });
+    void queryClient.invalidateQueries({ queryKey: ['rooms'] });
   };
 
   const handleRegistered = (result: RegisterPendingResult): void => {
@@ -135,7 +139,9 @@ export function PendingDevicesCard({
     onError: (error) => toast.error(errorMessage(error)),
   });
 
-  const all = query.data ?? [];
+  const all = (query.data ?? []).filter(
+    (row) => !onlyType || row.deviceType === onlyType,
+  );
   const active = all.filter((row) => !row.isDismissed);
   const dismissed = all.filter((row) => row.isDismissed);
   const rows = showDismissed ? [...active, ...dismissed] : active;
@@ -171,7 +177,10 @@ export function PendingDevicesCard({
               <CircleHelp className="size-4" strokeWidth={2} />
               {/* Jonli nuqta — qurilmalar HOZIR serverga urinmoqda. */}
               {active.length > 0 ? (
-                <span className="absolute -top-0.5 -right-0.5 flex size-2.5" aria-hidden>
+                <span
+                  className="absolute -top-0.5 -right-0.5 flex size-2.5"
+                  aria-hidden
+                >
                   <span className="live-ping absolute inset-0 rounded-full bg-warn-400" />
                   <span className="relative size-2.5 rounded-full bg-warn-400 ring-2 ring-[var(--surface)]" />
                 </span>

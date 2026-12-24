@@ -39,6 +39,9 @@ const DevicesPage = lazy(() =>
     default: m.DevicesPage,
   })),
 );
+const RoomsPage = lazy(() =>
+  import('@/features/rooms/RoomsPage').then((m) => ({ default: m.RoomsPage })),
+);
 const AlertsPage = lazy(() =>
   import('@/features/alerts/AlertsPage').then((m) => ({ default: m.AlertsPage })),
 );
@@ -118,6 +121,7 @@ export function AppRouter() {
         <Route path="boilers" element={<Lazy><BoilersPage /></Lazy>} />
         <Route path="boilers/:id" element={<Lazy><BoilerDetailPage /></Lazy>} />
         <Route path="devices" element={<Lazy><DevicesPage /></Lazy>} />
+        <Route path="rooms" element={<Lazy><RoomsPage /></Lazy>} />
         <Route path="firmware" element={<Lazy><FirmwarePage /></Lazy>} />
         <Route path="alerts" element={<Lazy><AlertsPage /></Lazy>} />
         <Route path="catalogs" element={<Lazy><CatalogsPage /></Lazy>} />
