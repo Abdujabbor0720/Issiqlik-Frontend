@@ -7,6 +7,11 @@ import { errorMessage, post } from '@/shared/api/client';
 import { API } from '@/shared/api/endpoints';
 import { Button, Card, CardBody, Field, Input, PageHeader } from '@/shared/ui';
 import { cn } from '@/shared/utils/cn';
+import {
+  PASSWORD_HINT,
+  PASSWORD_MIN_LENGTH,
+  passwordProblem,
+} from '@/shared/utils/password';
 import { useAuthStore } from '@/store/auth.store';
 
 /**
@@ -50,9 +55,8 @@ export function PasswordPage() {
 
   const handleSubmit = (): void => {
     if (!form.currentPassword) return setError('Joriy parolni kiriting');
-    if (form.newPassword.length < 8) {
-      return setError('Yangi parol kamida 8 belgi bo‘lishi kerak');
-    }
+    const problem = passwordProblem(form.newPassword);
+    if (problem) return setError(problem);
     if (form.newPassword !== form.repeatPassword) {
       return setError('Yangi parollar mos kelmadi');
     }
@@ -63,7 +67,7 @@ export function PasswordPage() {
     mutation.mutate();
   };
 
-  const lengthShare = Math.min(form.newPassword.length / MIN_LENGTH, 1);
+  const lengthShare = Math.min(form.newPassword.length / PASSWORD_MIN_LENGTH, 1);
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-3">
@@ -78,7 +82,7 @@ export function PasswordPage() {
       <PageHeader
         eyebrow="Xavfsizlik"
         title="Parolni o‘zgartirish"
-        subtitle="Yangi parol kamida 8 belgidan iborat bo‘lishi kerak"
+        subtitle="Yangi parolda kamida 8 belgi, harf va raqam bo‘lishi kerak"
       />
 
       <Card className="overflow-hidden">
@@ -130,8 +134,7 @@ export function PasswordPage() {
             label="Yangi parol"
             required
             hint={
-              /* ⚠️ Faqat «kamida 8 belgi» qoidasining KO'RINISHI — yangi
-                 talab qo'shilmaydi, tekshiruv `handleSubmit` da. */
+              /* ⚠️ Faqat uzunlikning KO'RINISHI — tekshiruv `handleSubmit` da. */
               <span className="flex items-center gap-2.5">
                 <span
                   aria-hidden
@@ -146,9 +149,9 @@ export function PasswordPage() {
                   />
                 </span>
                 <span className="font-mono text-[10.5px] tabular-nums">
-                  {form.newPassword.length}/{MIN_LENGTH}
+                  {form.newPassword.length}/{PASSWORD_MIN_LENGTH}
                 </span>
-                Kamida 8 belgi
+                {PASSWORD_HINT}
               </span>
             }
           >
@@ -197,6 +200,3 @@ export function PasswordPage() {
 /** Parol maydonlari — chuqur fon, mono (nuqtalar teng oraliqda). */
 const SECRET =
   'h-10.5 bg-[var(--surface-sunken)] font-mono tracking-[0.12em] placeholder:tracking-normal';
-
-/** «Kamida 8 belgi» — `handleSubmit` dagi tekshiruv bilan AYNI son. */
-const MIN_LENGTH = 8;

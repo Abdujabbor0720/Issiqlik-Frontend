@@ -57,7 +57,29 @@ export function setSessionExpiredHandler(handler: () => void): void {
   onSessionExpired = handler;
 }
 
+/**
+ * ⚠️⚠️ OYNALAR (TAB) ORASIDA HAM BITTA YANGILASH.
+ *
+ * Token `localStorage` da — hamma oynaga umumiy, `refreshPromise` esa har
+ * oynada alohida. Server bitta refresh tokenni FAQAT BIR MARTA qabul qiladi:
+ * ikki oyna bir vaqtda yangilasa, ikkinchisi 401 olib, odamni tizimdan
+ * chiqarib yuborardi. Shuning uchun navbat `navigator.locks` bilan, navbat
+ * kelganda esa boshqa oyna tokenni yangilab qo'ygan-qo'ymagani tekshiriladi.
+ */
 async function refreshTokens(): Promise<string> {
+  const before = tokenStore.refresh();
+  const run = async (): Promise<string> => {
+    const access = tokenStore.access();
+    if (access && tokenStore.refresh() !== before) return access;
+    return requestNewTokens();
+  };
+  // `locks` faqat HTTPS / localhost da bor — bo'lmasa avvalgi xulq.
+  return navigator.locks
+    ? navigator.locks.request('issiqlik.refresh', run)
+    : run();
+}
+
+async function requestNewTokens(): Promise<string> {
   const refreshToken = tokenStore.refresh();
   if (!refreshToken) throw new Error('Refresh token yo‘q');
 

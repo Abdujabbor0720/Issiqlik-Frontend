@@ -5,6 +5,7 @@ import { errorMessage, post } from '@/shared/api/client';
 import { API } from '@/shared/api/endpoints';
 import type { User } from '@/shared/api/types';
 import { Button, Field, Input, Modal } from '@/shared/ui';
+import { PASSWORD_HINT, passwordProblem } from '@/shared/utils/password';
 import { generatePassword } from './password';
 import type { IssuedCredentials } from './ResponsibleFormModal';
 
@@ -70,8 +71,9 @@ export function ResetResponsiblePasswordModal({
             variant="primary"
             loading={mutation.isPending}
             onClick={() => {
-              if (password.length < 8) {
-                setError('Parol kamida 8 belgi bo‘lishi kerak');
+              const problem = passwordProblem(password);
+              if (problem) {
+                setError(problem);
                 return;
               }
               setError(null);
@@ -92,7 +94,7 @@ export function ResetResponsiblePasswordModal({
           </span>
         </div>
 
-        <Field label="Yangi parol" required hint="Kamida 8 belgi" error={error}>
+        <Field label="Yangi parol" required hint={PASSWORD_HINT} error={error}>
           {(id) => (
             <div className="flex gap-1.5">
               <div className="relative flex-1">

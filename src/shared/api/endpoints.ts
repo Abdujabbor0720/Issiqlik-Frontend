@@ -45,6 +45,8 @@ export const API = {
     export: '/devices/export',
     one: (id: string) => `/devices/${id}`,
     rotateKey: (id: string) => `/devices/${id}/rotate-key`,
+    /** Shu qurilmada umumiy tokenni yopish / qayta ochish (`{ allow }`). */
+    sharedToken: (id: string) => `/devices/${id}/shared-token`,
     /** Plata aytgan joylashuv taklifini tasdiqlash. */
     confirmLocation: (id: string) => `/devices/${id}/location/confirm`,
     /** Filtr uchun: proshivka versiyalari va soni. */

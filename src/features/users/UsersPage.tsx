@@ -53,6 +53,7 @@ import {
 import { cn } from '@/shared/utils/cn';
 import { formatRelativeUz } from '@/shared/utils/date';
 import { formatNumber, initials, orDash } from '@/shared/utils/format';
+import { PASSWORD_HINT, passwordProblem } from '@/shared/utils/password';
 import { useAuthStore } from '@/store/auth.store';
 import {
   formatTelegramPhone,
@@ -542,9 +543,8 @@ function UserFormModal({
   const handleSubmit = (): void => {
     if (!form.login.trim()) return setError('Login kiritilmagan');
     if (!form.fullName.trim()) return setError('F.I.Sh kiritilmagan');
-    if (!isEdit && form.password.length < 8) {
-      return setError('Parol kamida 8 belgi bo‘lishi kerak');
-    }
+    const problem = isEdit ? null : passwordProblem(form.password);
+    if (problem) return setError(problem);
     if (form.role === 'operator' && !form.districtId) {
       return setError('Tuman operatori uchun tuman tanlanishi shart');
     }
@@ -590,7 +590,7 @@ function UserFormModal({
         </Field>
 
         {!isEdit ? (
-          <Field label="Parol" required hint="Kamida 8 belgi">
+          <Field label="Parol" required hint={PASSWORD_HINT}>
             {(id) => (
               <Input
                 id={id}
@@ -807,8 +807,9 @@ function ResetPasswordModal({
             variant="primary"
             loading={mutation.isPending}
             onClick={() => {
-              if (password.length < 8) {
-                setError('Parol kamida 8 belgi bo‘lishi kerak');
+              const problem = passwordProblem(password);
+              if (problem) {
+                setError(problem);
                 return;
               }
               setError(null);
@@ -829,7 +830,7 @@ function ResetPasswordModal({
           </span>
         </div>
 
-        <Field label="Yangi parol" required hint="Kamida 8 belgi" error={error}>
+        <Field label="Yangi parol" required hint={PASSWORD_HINT} error={error}>
           {(id) => (
             <Input
               id={id}

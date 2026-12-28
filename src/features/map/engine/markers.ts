@@ -21,7 +21,10 @@ import { thermalHex } from '@/shared/constants/thermal';
  * puls va ko'rsatma kartalari.
  *
  * ⚠️⚠️ Bu yerda React ishlamaydi: MapLibre markeri oddiy DOM elementini
- * oladi. Har bir bazadan kelgan matn `esc()` dan o'tadi.
+ * oladi. Bazadan kelgan HAR BIR qiymat — matn ham, son ham — `esc()` dan
+ * o'tadi. Muassasa nomi qurilmadan keladi (`institution_name`, proshivka
+ * `<` va `>` ni o'tkazadi): xom qo'yilsa — saqlangan XSS. Faqat
+ * kodning o'zidagi doimiylar (holat rangi, SVG belgisi) xom qoladi.
  *
  * ⚠️ Nima uchun HTML, WebGL emas: bular SANOQLI (16 tuman, tumandagi
  * 10–40 kotyol) va ularga ilovaning O'Z shriftlari, klaviatura bilan
@@ -364,7 +367,7 @@ export function districtCardHtml(props: DistrictStats): string {
           .filter((part) => part.value > 0)
           .map(
             (part) =>
-              `<i style="flex:${part.value};background:${BOILER_STATUS[part.status].hex}"></i>`,
+              `<i style="flex:${esc(part.value)};background:${BOILER_STATUS[part.status].hex}"></i>`,
           )
           .join('')
       : '';
@@ -385,7 +388,7 @@ export function districtCardHtml(props: DistrictStats): string {
         <div class="iss-card__title">${esc(props.name)}</div>
       </div>
       <span class="iss-card__pct ${workingTone(props.workingPercent, props.total)}">${
-        props.total === 0 ? '—' : `${props.workingPercent}%`
+        props.total === 0 ? '—' : `${esc(props.workingPercent)}%`
       }<small>ishlayapti</small></span>
     </div>
     <div class="iss-card__bar">${bar}</div>
@@ -427,7 +430,7 @@ export function boilerCardHtml(point: BoilerPoint): string {
         rooms
           ? `<span><em>${esc(formatTemperature(rooms.avg))}</em> xonalar</span>${
               rooms.cold > 0
-                ? `<span class="is-cold"><em>${rooms.cold}</em> sovuq xona</span>`
+                ? `<span class="is-cold"><em>${esc(rooms.cold)}</em> sovuq xona</span>`
                 : ''
             }`
           : ''

@@ -7,6 +7,7 @@ import { API } from '@/shared/api/endpoints';
 import type { DistrictResponsible, User } from '@/shared/api/types';
 import { Button, Field, Input, Modal, Switch } from '@/shared/ui';
 import { cn } from '@/shared/utils/cn';
+import { PASSWORD_HINT, passwordProblem } from '@/shared/utils/password';
 import { useAuthStore } from '@/store/auth.store';
 import {
   formatTelegramPhone,
@@ -153,9 +154,8 @@ export function ResponsibleFormModal({
         'Loginda faqat lotin harflari, raqamlar va «. - _» bo‘lishi mumkin',
       );
     }
-    if (!isEdit && form.password.length < 8) {
-      return setError('Parol kamida 8 belgi bo‘lishi kerak');
-    }
+    const problem = isEdit ? null : passwordProblem(form.password);
+    if (problem) return setError(problem);
     setError(null);
     mutation.mutate();
   };
@@ -214,7 +214,7 @@ export function ResponsibleFormModal({
         </Field>
 
         {!isEdit ? (
-          <Field label="Parol" required hint="Kamida 8 belgi">
+          <Field label="Parol" required hint={PASSWORD_HINT}>
             {(id) => (
               <div className="flex gap-1.5">
                 <div className="relative flex-1">

@@ -7,6 +7,8 @@ import {
   Flame,
   KeyRound,
   LineChart,
+  Lock,
+  LockOpen,
   Pencil,
   Plus,
   Search,
@@ -78,6 +80,36 @@ import { PendingDevicesCard } from './components/PendingDevicesCard';
 type StatusFilter = 'all' | 'online' | 'offline';
 
 /**
+ * SHAXSIY KALITGA KO'CHISH FILTRI — `tokenKind` (oxirgi ulanishdagi token)
+ * va `sharedTokenOpen` (qurilmada umumiy token ochiqmi) birikmasi.
+ *
+ * ⚠️ «Umumiy token bilan» soni 0 ga tushgach (va «Hali ulanmagan» ham
+ * bo'sh bo'lsa) serverdagi `DEVICE_SHARED_TOKEN` ni olib tashlash mumkin.
+ */
+const TOKEN_FILTERS = {
+  shared: {
+    label: 'Umumiy token bilan ulanmoqda',
+    params: { tokenKind: 'shared' },
+  },
+  ready: {
+    label: 'Shaxsiy kalitda, umumiy hali ochiq',
+    params: { tokenKind: 'personal', sharedTokenOpen: true },
+  },
+  closed: {
+    label: 'Umumiy token yopiq',
+    params: { sharedTokenOpen: false },
+  },
+  none: { label: 'Hali ulanmagan', params: { tokenKind: 'none' } },
+} as const;
+type TokenFilter = keyof typeof TOKEN_FILTERS;
+
+/** Umumiy tokenni yopish/ochish oynasi uchun tanlov. */
+interface SharedTokenChange {
+  device: DeviceRow;
+  allow: boolean;
+}
+
+/**
  * ESP32 MODULLARI.
  *
  * ⚠️⚠️ API kalit FAQAT yaratilgan yoki almashtirilgan paytda, BIR
@@ -101,6 +133,10 @@ export function DevicesPage() {
   const [version, setVersion] = useState('');
   const [onlySuggestions, setOnlySuggestions] = useState(false);
   const [onlyUnassigned, setOnlyUnassigned] = useState(false);
+  const [tokenFilter, setTokenFilter] = useState<TokenFilter | ''>('');
+  const [sharedChange, setSharedChange] = useState<SharedTokenChange | null>(
+    null,
+  );
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DeviceRow | null>(null);
   const [removing, setRemoving] = useState<DeviceRow | null>(null);
@@ -122,6 +158,7 @@ export function DevicesPage() {
       ...(version ? { version } : {}),
       ...(onlySuggestions ? { hasSuggestion: true } : {}),
       ...(onlyUnassigned ? { unassigned: true } : {}),
+      ...(tokenFilter ? TOKEN_FILTERS[tokenFilter].params : {}),
     }),
     [
       page,
@@ -132,6 +169,7 @@ export function DevicesPage() {
       version,
       onlySuggestions,
       onlyUnassigned,
+      tokenFilter,
     ],
   );
 
@@ -175,6 +213,21 @@ export function DevicesPage() {
           apiKey: result.apiKey,
         });
       }
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  const sharedTokenMutation = useMutation({
+    mutationFn: ({ device, allow }: SharedTokenChange) =>
+      post<DeviceRow>(API.devices.sharedToken(device.id), { allow }),
+    onSuccess: (row) => {
+      toast.success(
+        row.allowSharedToken
+          ? `«${row.deviceId}»: umumiy token qayta ochildi`
+          : `«${row.deviceId}»: endi faqat shaxsiy kalit bilan ulanadi`,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['devices'] });
+      setSharedChange(null);
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -308,6 +361,23 @@ export function DevicesPage() {
               {/* ⚠️ «Versiyasiz» ro'yxatda bo'lmasa ham tanlanadi. */}
               {hasNoneVersion ? null : <option value="none">Versiyasiz</option>}
             </Select>
+
+            <Select
+              aria-label="Token bo‘yicha"
+              value={tokenFilter}
+              onChange={(event) => {
+                setTokenFilter(event.target.value as TokenFilter | '');
+                resetPage();
+              }}
+              className="w-auto min-w-[170px]"
+            >
+              <option value="">Barcha tokenlar</option>
+              {(Object.keys(TOKEN_FILTERS) as TokenFilter[]).map((key) => (
+                <option key={key} value={key}>
+                  {TOKEN_FILTERS[key].label}
+                </option>
+              ))}
+            </Select>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -438,6 +508,9 @@ export function DevicesPage() {
                       setFormOpen(true);
                     }}
                     onRotate={() => setRotating(device)}
+                    onSharedToken={(allow) =>
+                      setSharedChange({ device, allow })
+                    }
                     onRemove={() => setRemoving(device)}
                   />
                 ))}
@@ -493,11 +566,62 @@ export function DevicesPage() {
             <strong>{rotating?.deviceId}</strong> uchun yangi kalit generatsiya
             qilinadi.
             <br />
-            <span className="text-danger-600">
-              Eski kalit DARHOL ishlamay qoladi — proshivka yangilanmaguncha
-              qurilma signal yubora olmaydi.
-            </span>
+            {/* ⚠️ Umumiy token bilan ishlayotgan qurilma kalit almashganda
+                UZILMAYDI — u shaxsiy kalitdan foydalanmayapti. Ogohlantirish
+                faqat haqiqatan uziladiganlarga. */}
+            {rotating?.tokenKind === 'shared' && rotating.allowSharedToken ? (
+              <span className="text-muted">
+                Qurilma hozir umumiy token bilan ulanmoqda — u uzilmaydi. Yangi
+                kalitni qurilmaga USB orqali yozing (T&lt;kalit&gt;).
+              </span>
+            ) : (
+              <span className="text-danger-600">
+                Eski kalit DARHOL ishlamay qoladi — proshivka yangilanmaguncha
+                qurilma signal yubora olmaydi.
+              </span>
+            )}
           </>
+        }
+      />
+
+      <ConfirmModal
+        open={Boolean(sharedChange)}
+        onClose={() => setSharedChange(null)}
+        onConfirm={() =>
+          sharedChange && sharedTokenMutation.mutate(sharedChange)
+        }
+        loading={sharedTokenMutation.isPending}
+        tone={sharedChange?.allow ? 'danger' : 'primary'}
+        title={
+          sharedChange?.allow
+            ? 'Umumiy tokenni qayta ochish'
+            : 'Umumiy tokenni yopish'
+        }
+        confirmLabel={sharedChange?.allow ? 'Qayta ochish' : 'Yopish'}
+        message={
+          sharedChange?.allow ? (
+            <>
+              <strong>{sharedChange.device.deviceId}</strong> yana umumiy token
+              bilan ham ulana oladi.
+              <br />
+              <span className="text-muted">
+                Faqat qurilma shaxsiy kalitini yo‘qotgan bo‘lsa (xotirasi
+                o‘chgan) kerak. Kalit qayta yozilgach, umumiy tokenni yana
+                yoping.
+              </span>
+            </>
+          ) : (
+            <>
+              <strong>{sharedChange?.device.deviceId}</strong> shaxsiy kalit
+              bilan ulanmoqda — endi FAQAT shu kalit qabul qilinadi.
+              <br />
+              <span className="text-muted">
+                Qurilma ishlashda davom etadi. Agar keyin uning xotirasi o‘chsa
+                va u umumiy tokenga qaytsa, signal to‘xtaydi — shu yerdan qayta
+                ochiladi.
+              </span>
+            </>
+          )
         }
       />
     </div>
@@ -516,6 +640,7 @@ function DeviceTableRow({
   onChart,
   onEdit,
   onRotate,
+  onSharedToken,
   onRemove,
 }: {
   device: DeviceRow;
@@ -527,6 +652,7 @@ function DeviceTableRow({
   onChart: () => void;
   onEdit: () => void;
   onRotate: () => void;
+  onSharedToken: (allow: boolean) => void;
   onRemove: () => void;
 }) {
   const { location, suggestion } = device;
@@ -715,19 +841,11 @@ function DeviceTableRow({
       </Td>
 
       <Td className="whitespace-nowrap">
-        {device.tokenKind ? (
-          <Badge
-            className={
-              device.tokenKind === 'shared'
-                ? 'bg-warn-50 text-warn-700 ring-1 ring-warn-200 dark:bg-warn-400/12 dark:text-warn-300 dark:ring-warn-400/25'
-                : 'bg-[var(--surface-sunken)] text-muted ring-1 ring-[var(--border-subtle)]'
-            }
-          >
-            {TOKEN_KIND_LABEL[device.tokenKind]}
-          </Badge>
-        ) : (
-          <span className="text-faint">—</span>
-        )}
+        <TokenCell
+          device={device}
+          canManage={canRotate}
+          onSharedToken={onSharedToken}
+        />
       </Td>
 
       <Td align="right">
@@ -753,6 +871,72 @@ function DeviceTableRow({
         </span>
       </Td>
     </Tr>
+  );
+}
+
+/**
+ * TOKEN KATAGI — oxirgi ulanishdagi token va umumiy token holati.
+ *
+ * ⚠️ «Yopish» tugmasi FAQAT shaxsiy kalit bilan ulangan qurilmada: umumiy
+ * token bilan ishlayotgan qurilmada yopish uni uzib qo'yardi (server ham rad
+ * etadi — 409). «Ochish» — zaxira yo'l: qurilma xotirasi o'chib, umumiy
+ * tokenga qaytgan bo'lsa.
+ */
+function TokenCell({
+  device,
+  canManage,
+  onSharedToken,
+}: {
+  device: DeviceRow;
+  canManage: boolean;
+  onSharedToken: (allow: boolean) => void;
+}) {
+  const { tokenKind, allowSharedToken } = device;
+  const note =
+    tokenKind === 'shared'
+      ? 'shaxsiy kalit yozilmagan'
+      : tokenKind === 'personal'
+        ? allowSharedToken
+          ? 'umumiy ham ochiq'
+          : 'faqat shaxsiy'
+        : null;
+
+  return (
+    <span className="flex flex-col items-start gap-0.5">
+      {tokenKind ? (
+        <Badge
+          className={
+            tokenKind === 'shared'
+              ? 'bg-warn-50 text-warn-700 ring-1 ring-warn-200 dark:bg-warn-400/12 dark:text-warn-300 dark:ring-warn-400/25'
+              : 'bg-[var(--surface-sunken)] text-muted ring-1 ring-[var(--border-subtle)]'
+          }
+        >
+          {TOKEN_KIND_LABEL[tokenKind]}
+        </Badge>
+      ) : (
+        <span className="text-faint">—</span>
+      )}
+      {note ? <span className="text-micro text-faint">{note}</span> : null}
+      {canManage && tokenKind === 'personal' ? (
+        <button
+          type="button"
+          onClick={() => onSharedToken(!allowSharedToken)}
+          className="inline-flex items-center gap-1 rounded text-micro font-semibold text-brand-600 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-brand-300"
+        >
+          {allowSharedToken ? (
+            <>
+              <Lock className="size-3" aria-hidden />
+              Umumiyni yopish
+            </>
+          ) : (
+            <>
+              <LockOpen className="size-3" aria-hidden />
+              Umumiyni ochish
+            </>
+          )}
+        </button>
+      ) : null}
+    </span>
   );
 }
 

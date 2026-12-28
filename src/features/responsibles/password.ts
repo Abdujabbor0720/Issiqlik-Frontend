@@ -13,6 +13,14 @@
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 
 export function generatePassword(length = 12): string {
+  // ⚠️ Raqamsiz (yoki harfsiz) chiqqan parolni server rad etadi — qaytadan.
+  for (;;) {
+    const candidate = randomPassword(length);
+    if (/[A-Za-z]/.test(candidate) && /\d/.test(candidate)) return candidate;
+  }
+}
+
+function randomPassword(length: number): string {
   const bytes = new Uint32Array(length);
   crypto.getRandomValues(bytes);
 
