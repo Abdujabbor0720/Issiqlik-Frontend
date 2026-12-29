@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Bot,
   CircleAlert,
   DoorOpen,
   Gauge,
@@ -35,6 +36,10 @@ import { useAuthStore } from '@/store/auth.store';
 /* ⚠️ Son maydonlari MONO va tabular: chegaralar ustma-ust solishtiriladi
    («50» va «40,5») — proporsional shriftda raqamlar qalqib turardi. */
 const NUMERIC = 'font-mono font-semibold tabular-nums';
+
+/** Bosh administrator ostki bo'limlariga kichik, neytral havola. */
+const SUBPAGE_LINK =
+  'group inline-flex h-7 w-fit items-center gap-1.5 rounded-md bg-[var(--surface-muted)] px-2.5 text-micro font-semibold text-muted ring-1 ring-[var(--border-subtle)] transition-colors ring-inset hover:bg-[var(--surface)] hover:text-strong focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-none';
 
 interface FormState {
   activeMinC: string;
@@ -534,19 +539,24 @@ export function SettingsPage() {
       )}
 
       {/*
-        ⚠️ «Boshqarish» — sahifaning ENG OSTIDA, kichik va neytral: bu
-        bo'limga yagona kirish joyi shu (menyuda yo'q) va u kundalik
-        sozlamalardan diqqatni tortmasligi kerak. Faqat bosh administrator.
+        ⚠️ «Bot sozlamalari» va «Boshqarish» — sahifaning ENG OSTIDA, kichik
+        va neytral: bu bo'limlarga yagona kirish joyi shu (menyuda yo'q) va
+        ular kundalik sozlamalardan diqqatni tortmasligi kerak. Faqat bosh administrator.
       */}
-      {can('simulation.manage') ? (
-        <Link
-          to="/settings/control"
-          className="group inline-flex h-7 w-fit items-center gap-1.5 self-end rounded-md bg-[var(--surface-muted)] px-2.5 text-micro font-semibold text-muted ring-1 ring-[var(--border-subtle)] transition-colors ring-inset hover:bg-[var(--surface)] hover:text-strong focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:outline-none"
-        >
-          <SlidersHorizontal className="size-3.5 opacity-80" />
-          Boshqarish
-        </Link>
-      ) : null}
+      <div className="flex flex-wrap justify-end gap-2 empty:hidden">
+        {can('registry_bot.manage') ? (
+          <Link to="/settings/bot" className={SUBPAGE_LINK}>
+            <Bot className="size-3.5 opacity-80" />
+            Bot sozlamalari
+          </Link>
+        ) : null}
+        {can('simulation.manage') ? (
+          <Link to="/settings/control" className={SUBPAGE_LINK}>
+            <SlidersHorizontal className="size-3.5 opacity-80" />
+            Boshqarish
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

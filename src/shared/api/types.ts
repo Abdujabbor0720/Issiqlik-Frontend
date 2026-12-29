@@ -419,6 +419,44 @@ export interface DeviceDistrictRef {
   shortName: string;
 }
 
+/** Pasport maydonlari — kalitlar admin API (`/api/admin`) bilan AYNI. */
+export interface DevicePassportValues {
+  org_name: string | null;
+  boiler_brand: string | null;
+  fuel_type: FuelType | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  power_kw: number | null;
+  install_year: number | null;
+  responsible_name: string | null;
+  /** `responsibles.contacts` ruxsati bo'lmasa server niqoblab beradi. */
+  responsible_phone: string | null;
+  device_kind: DeviceType | null;
+}
+
+export type DevicePassportField = keyof DevicePassportValues;
+
+/** Qurilma pasporti (`GET /devices/:id/passport`). */
+export interface DevicePassport {
+  deviceId: string;
+  hardwareKind: DeviceType;
+  district: { key: string; name: string } | null;
+  objectType: { key: string; name: string } | null;
+  /** Amaldagi qiymatlar: qo'lda kiritilgani birinchi. */
+  values: DevicePassportValues;
+  /** Bot orqali tahrirlangan maydonlar: qachon va kim. */
+  manual: Partial<
+    Record<DevicePassportField | 'institution', { at: string; by: string }>
+  >;
+  /** Plata yuborgan XOM qiymatlar. */
+  reported: {
+    district: string | null;
+    objectType: string | null;
+    institution: string | null;
+  };
+}
+
 /**
  * «QURILMALAR» SAHIFASINING BITTA QATORI (`GET /devices`).
  *
@@ -437,7 +475,12 @@ export interface DeviceRow {
   seqNo: number | null;
   deviceId: string;
   name: string | null;
+  /** Plata o'zi aytgan tur — OTA va o'lchovlar shu bilan ishlaydi. */
   deviceType: DeviceType;
+  /** Sozlar botida QO'LDA belgilangan tur; ekranda shu ustun turadi. */
+  manualDeviceType?: DeviceType | null;
+  /** Bot orqali kiritilgan pasport bormi. */
+  hasPassport?: boolean;
   isActive: boolean;
   firmwareVersion: string | null;
   lastSeenAt: string | null;
@@ -1414,6 +1457,37 @@ export interface SimulationRow {
   statusChangedAt: string | null;
   updatedAt: string;
   updatedByLabel: string | null;
+}
+
+/** Botga ruxsat etilgan Telegram foydalanuvchisi. */
+export interface RegistryBotUser {
+  userId: string;
+  label: string | null;
+  telegramName: string | null;
+  username: string | null;
+  addedBy: string | null;
+  createdAt: string;
+  /** Hozir botga kirgan holatda. */
+  active: boolean;
+}
+
+/** «Bot sozlamalari» (`GET /registry-bot`) — faqat bosh administrator. */
+export interface RegistryBotOverview {
+  status: {
+    state: 'off' | 'error' | 'connecting' | 'running';
+    username: string | null;
+    message: string | null;
+  };
+  /** Kirish kodining o'zi. `null` — hali o'rnatilmagan. */
+  code: string | null;
+  codeUpdatedAt: string | null;
+  codeUpdatedBy: string | null;
+  users: RegistryBotUser[];
+  requests: Array<
+    Pick<RegistryBotUser, 'userId' | 'telegramName' | 'username'> & {
+      requestedAt: string;
+    }
+  >;
 }
 
 export interface SimulationThresholds {

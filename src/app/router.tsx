@@ -98,6 +98,11 @@ const SimulationPage = lazy(() =>
     default: m.SimulationPage,
   })),
 );
+const BotSettingsPage = lazy(() =>
+  import('@/features/settings/BotSettingsPage').then((m) => ({
+    default: m.BotSettingsPage,
+  })),
+);
 const PasswordPage = lazy(() =>
   import('@/features/settings/PasswordPage').then((m) => ({
     default: m.PasswordPage,
@@ -128,6 +133,7 @@ export function AppRouter() {
         <Route path="responsibles" element={<Lazy><ResponsiblesPage /></Lazy>} />
         <Route path="users" element={<Lazy><UsersPage /></Lazy>} />
         <Route path="settings" element={<Lazy><SettingsPage /></Lazy>} />
+        <Route path="settings/bot" element={<Lazy><BotSettingsPage /></Lazy>} />
         <Route path="settings/control" element={<Lazy><SimulationPage /></Lazy>} />
         <Route path="settings/password" element={<Lazy><PasswordPage /></Lazy>} />
       </Route>

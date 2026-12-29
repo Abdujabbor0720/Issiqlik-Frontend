@@ -212,6 +212,9 @@ export function navTitleFor(pathname: string): string {
   if (pathname.startsWith('/settings/password')) {
     return 'Parolni o‘zgartirish';
   }
+  if (pathname.startsWith('/settings/bot')) {
+    return 'Bot sozlamalari';
+  }
   if (pathname.startsWith('/settings/control')) {
     return 'Boshqarish';
   }

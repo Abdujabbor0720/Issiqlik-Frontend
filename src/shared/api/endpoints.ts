@@ -44,6 +44,8 @@ export const API = {
     /** Excel — ro'yxat bilan AYNI filtrlar, sahifasiz. */
     export: '/devices/export',
     one: (id: string) => `/devices/${id}`,
+    /** Sozlar boti orqali kiritilgan pasport (faqat ko'rish). */
+    passport: (id: string) => `/devices/${id}/passport`,
     rotateKey: (id: string) => `/devices/${id}/rotate-key`,
     /** Shu qurilmada umumiy tokenni yopish / qayta ochish (`{ allow }`). */
     sharedToken: (id: string) => `/devices/${id}/shared-token`,
@@ -161,6 +163,13 @@ export const API = {
     holiday: (id: string) => `/monitoring/holidays/${id}`,
   },
   settings: '/settings',
+  /** BOT SOZLAMALARI (faqat bosh administrator) — javobda kirish kodi bor. */
+  registryBot: {
+    root: '/registry-bot',
+    accessCode: '/registry-bot/access-code',
+    users: '/registry-bot/users',
+    user: (userId: string) => `/registry-bot/users/${userId}`,
+  },
   /**
    * BOSHQARISH (Sozlamalar ichida) — sun'iy platalar (faqat bosh administrator).
    * ⚠️ `randomize` va `andijon` — butun ro'yxatga ta'sir qiladi.
@@ -242,6 +251,7 @@ export const qk = {
   boilerDeletePreview: (id: string) => ['boilerDeletePreview', id] as const,
   devices: (params: unknown) => ['devices', params] as const,
   deviceVersions: ['devices', 'versions'] as const,
+  devicePassport: (id: string) => ['devices', 'passport', id] as const,
   deviceSeries: (id: string, range: string) =>
     ['deviceSeries', id, range] as const,
   /** Prefiks — invalidatsiya uchun (rad etilganlar bilan ham, ularsiz ham). */
@@ -260,6 +270,7 @@ export const qk = {
   responsibles: ['responsibles'] as const,
   telegramStatus: ['telegram', 'status'] as const,
   settings: ['settings'] as const,
+  registryBot: ['registryBot'] as const,
   simulation: ['simulation'] as const,
   simulationAndijon: ['simulation', 'andijon'] as const,
   simulationAndijonRemoval: ['simulation', 'andijon', 'removal'] as const,

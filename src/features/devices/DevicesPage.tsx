@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Cpu,
   Download,
+  FileText,
   Flame,
   KeyRound,
   LineChart,
@@ -75,6 +76,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { ApiKeyModal, type IssuedKey } from './components/ApiKeyModal';
 import { DeviceChartModal } from './components/DeviceChartModal';
 import { DeviceFormModal } from './components/DeviceFormModal';
+import { DevicePassportModal } from './components/DevicePassportModal';
 import { PendingDevicesCard } from './components/PendingDevicesCard';
 
 type StatusFilter = 'all' | 'online' | 'offline';
@@ -142,6 +144,7 @@ export function DevicesPage() {
   const [removing, setRemoving] = useState<DeviceRow | null>(null);
   const [rotating, setRotating] = useState<DeviceRow | null>(null);
   const [charting, setCharting] = useState<DeviceRow | null>(null);
+  const [passportOf, setPassportOf] = useState<DeviceRow | null>(null);
   const [issuedKey, setIssuedKey] = useState<IssuedKey | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -503,6 +506,7 @@ export function DevicesPage() {
                     }
                     onConfirm={() => confirmMutation.mutate(device.id)}
                     onChart={() => setCharting(device)}
+                    onPassport={() => setPassportOf(device)}
                     onEdit={() => {
                       setEditing(device);
                       setFormOpen(true);
@@ -532,6 +536,11 @@ export function DevicesPage() {
       />
 
       <DeviceChartModal device={charting} onClose={() => setCharting(null)} />
+
+      <DevicePassportModal
+        device={passportOf}
+        onClose={() => setPassportOf(null)}
+      />
 
       <ApiKeyModal value={issuedKey} onClose={() => setIssuedKey(null)} />
 
@@ -638,6 +647,7 @@ function DeviceTableRow({
   confirming,
   onConfirm,
   onChart,
+  onPassport,
   onEdit,
   onRotate,
   onSharedToken,
@@ -650,13 +660,19 @@ function DeviceTableRow({
   confirming: boolean;
   onConfirm: () => void;
   onChart: () => void;
+  onPassport: () => void;
   onEdit: () => void;
   onRotate: () => void;
   onSharedToken: (allow: boolean) => void;
   onRemove: () => void;
 }) {
   const { location, suggestion } = device;
-  const typeMeta = DEVICE_TYPE_META[device.deviceType];
+  /*
+   * ⚠️ Yorliqda QO'LDA belgilangan tur birinchi. Tahrirlash oynasi va o'lchov
+   * esa `deviceType` bilan qoladi: OTA shu maydonga tayanadi.
+   */
+  const typeMeta =
+    DEVICE_TYPE_META[device.manualDeviceType ?? device.deviceType];
   /*
    * ⚠️ Tugma ko'rinishini SERVER hal qiladi (`suggestion.canConfirm`):
    * kotyolga ulangan qurilmada plata aytgan muassasa kotyolning BO'SH
@@ -852,6 +868,11 @@ function DeviceTableRow({
         <span className="flex items-center justify-end gap-1">
           <IconButton label="Grafik" onClick={onChart}>
             <LineChart className="size-3.5" />
+          </IconButton>
+          <IconButton label="Pasport" onClick={onPassport}>
+            <FileText
+              className={cn('size-3.5', device.hasPassport && 'text-brand-500')}
+            />
           </IconButton>
           {canUpdate ? (
             <IconButton label="Tahrirlash" onClick={onEdit}>
